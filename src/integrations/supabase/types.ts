@@ -14,7 +14,110 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          created_at: string | null
+          email: string
+          full_name: string | null
+          id: string
+        }
+        Insert: {
+          created_at?: string | null
+          email: string
+          full_name?: string | null
+          id: string
+        }
+        Update: {
+          created_at?: string | null
+          email?: string
+          full_name?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
+      survey_items: {
+        Row: {
+          comment: string | null
+          created_at: string | null
+          id: string
+          is_comment_required: boolean | null
+          is_critical: boolean | null
+          question_text: string
+          rating: number
+          resolution_deadline: string | null
+          resolution_notes: string | null
+          resolved_at: string | null
+          survey_response_id: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string | null
+          id?: string
+          is_comment_required?: boolean | null
+          is_critical?: boolean | null
+          question_text: string
+          rating: number
+          resolution_deadline?: string | null
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          survey_response_id: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string | null
+          id?: string
+          is_comment_required?: boolean | null
+          is_critical?: boolean | null
+          question_text?: string
+          rating?: number
+          resolution_deadline?: string | null
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          survey_response_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "survey_items_survey_response_id_fkey"
+            columns: ["survey_response_id"]
+            isOneToOne: false
+            referencedRelation: "survey_responses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      survey_responses: {
+        Row: {
+          client_email: string
+          client_name: string
+          company: string
+          created_at: string | null
+          has_critical_issues: boolean | null
+          id: string
+          overall_score: number | null
+          status: string | null
+        }
+        Insert: {
+          client_email: string
+          client_name: string
+          company: string
+          created_at?: string | null
+          has_critical_issues?: boolean | null
+          id?: string
+          overall_score?: number | null
+          status?: string | null
+        }
+        Update: {
+          client_email?: string
+          client_name?: string
+          company?: string
+          created_at?: string | null
+          has_critical_issues?: boolean | null
+          id?: string
+          overall_score?: number | null
+          status?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
