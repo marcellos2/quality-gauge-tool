@@ -98,6 +98,7 @@ const surveyQuestions = [
 export default function Survey() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
+  const [questionStep, setQuestionStep] = useState(0);
   const [clientInfo, setClientInfo] = useState({
     name: "",
     email: "",
@@ -105,20 +106,17 @@ export default function Survey() {
   });
   const [ratings, setRatings] = useState<Record<number, number>>({});
   const [comments, setComments] = useState<Record<number, string>>({});
-  const [generalComment, setGeneralComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (cardRef.current) {
-      gsap.from(cardRef.current, {
-        scale: 0.9,
-        opacity: 0,
-        duration: 0.5,
-        ease: "power3.out",
-      });
+      gsap.fromTo(cardRef.current, 
+        { x: 50, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.4, ease: "power2.out" }
+      );
     }
-  }, [step]);
+  }, [step, questionStep]);
 
   const handleClientInfoSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,7 +137,7 @@ export default function Survey() {
 
   const isCommentRequired = (questionId: number) => {
     const rating = ratings[questionId];
-    return rating !== undefined && rating <= 3;
+    return rating !== undefined && rating <= 2;
   };
 
   const canSubmit = () => {
@@ -181,12 +179,30 @@ export default function Survey() {
 
       if (surveyError) throw surveyError;
 
-      const items = surveyQuestions.map((question) => ({
-        survey_response_id: surveyResponse.id,
-        question_text: question.text,
-        rating: ratings[question.id],
-        comment: comments[question.id] || null,
-      }));
+      const items = surveyQuestions.map((question) => {
+        const rating = ratings[question.id];
+        const isCritical = rating === 1; // Ruim
+        const needsReview = rating === 2; // Regular
+        
+        let resolutionDeadline = null;
+        if (isCritical) {
+          // 3 dias para resolver pontos críticos
+          resolutionDeadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+        } else if (needsReview) {
+          // 15 dias para revisar
+          resolutionDeadline = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
+        }
+        
+        return {
+          survey_response_id: surveyResponse.id,
+          question_text: question.text,
+          rating: rating,
+          comment: comments[question.id] || null,
+          is_critical: isCritical,
+          is_comment_required: rating <= 2,
+          resolution_deadline: resolutionDeadline,
+        };
+      });
 
       const { error: itemsError } = await supabase
         .from("survey_items")
@@ -214,6 +230,37 @@ export default function Survey() {
     }
   };
 
+  const currentQuestion = surveyQuestions[questionStep];
+  
+  const canProceedToNext = () => {
+    if (!currentQuestion) return false;
+    const rating = ratings[currentQuestion.id];
+    if (rating === undefined) return false;
+    
+    if (isCommentRequired(currentQuestion.id)) {
+      const comment = comments[currentQuestion.id];
+      return comment && comment.trim().length > 0;
+    }
+    
+    return true;
+  };
+  
+  const handleNextQuestion = () => {
+    if (canProceedToNext()) {
+      if (questionStep < surveyQuestions.length - 1) {
+        setQuestionStep(questionStep + 1);
+      }
+    } else {
+      toast.error("Por favor, complete a avaliação e o comentário obrigatório");
+    }
+  };
+  
+  const handlePrevQuestion = () => {
+    if (questionStep > 0) {
+      setQuestionStep(questionStep - 1);
+    }
+  };
+
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
       <div className="absolute inset-0 z-0 opacity-30">
@@ -238,20 +285,17 @@ export default function Survey() {
         >
           {step === 0 ? (
             <>
-              <div className="flex items-center gap-4 mb-6">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => navigate("/")}
-                  className="hover:bg-accent"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </Button>
-                <h1 className="text-3xl font-bold text-foreground">
+              <div className="flex flex-col items-center mb-6">
+                <img 
+                  src="https://tecnoiso.com.br/wp-content/uploads/2023/11/logo-1.png" 
+                  alt="Tecnoiso Logo" 
+                  className="h-16 mb-4"
+                />
+                <h1 className="text-3xl font-bold text-foreground text-center">
                   Pesquisa de Satisfação
                 </h1>
               </div>
-              <p className="text-muted-foreground mb-8">
+              <p className="text-muted-foreground mb-8 text-center">
                 Por favor, preencha seus dados para começar
               </p>
 
@@ -303,113 +347,109 @@ export default function Survey() {
             </>
           ) : (
             <>
-              <div className="flex items-center gap-4 mb-6">
+              <div className="flex items-center justify-between mb-6">
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => setStep(0)}
+                  onClick={() => questionStep === 0 ? setStep(0) : handlePrevQuestion()}
                   className="hover:bg-accent"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
-                <h2 className="text-2xl font-bold text-foreground">
-                  Avalie Nossos Serviços
-                </h2>
+                <div className="flex flex-col items-center flex-1">
+                  <img 
+                    src="https://tecnoiso.com.br/wp-content/uploads/2023/11/logo-1.png" 
+                    alt="Tecnoiso Logo" 
+                    className="h-12 mb-2"
+                  />
+                  <h2 className="text-xl font-bold text-foreground">
+                    Pergunta {questionStep + 1} de {surveyQuestions.length}
+                  </h2>
+                </div>
+                <div className="w-10"></div>
               </div>
 
-              <div className="space-y-8 mb-8 max-h-[60vh] overflow-y-auto pr-2">
-                {surveyQuestions.map((question) => (
-                  <div
-                    key={question.id}
-                    className="p-6 rounded-xl bg-muted/50 space-y-4 transition-all hover:bg-muted/70"
-                  >
-                    <div>
-                      <h3 className="font-semibold text-foreground mb-2">
-                        {question.text}
-                      </h3>
-                      <p className="text-sm text-muted-foreground">
-                        💬 {question.description}
-                      </p>
-                    </div>
-
-                    <RadioGroup
-                      value={ratings[question.id]?.toString()}
-                      onValueChange={(value) =>
-                        handleRating(question.id, parseInt(value))
-                      }
-                    >
-                      <div className="space-y-3">
-                        {question.options.map((option) => (
-                          <div
-                            key={option.value}
-                            className="flex items-start space-x-3 p-3 rounded-lg hover:bg-background/50 transition-colors"
-                          >
-                            <RadioGroupItem
-                              value={option.value.toString()}
-                              id={`q${question.id}-${option.value}`}
-                            />
-                            <Label
-                              htmlFor={`q${question.id}-${option.value}`}
-                              className="flex-1 cursor-pointer"
-                            >
-                              <div className="font-medium">{option.label}</div>
-                              <div className="text-sm text-muted-foreground">
-                                {option.description}
-                              </div>
-                            </Label>
-                          </div>
-                        ))}
-                      </div>
-                    </RadioGroup>
-
-                    {isCommentRequired(question.id) && (
-                      <div className="mt-4 space-y-2">
-                        <Label htmlFor={`comment-${question.id}`} className="text-critical">
-                          Comentário obrigatório *
-                        </Label>
-                        <Textarea
-                          id={`comment-${question.id}`}
-                          value={comments[question.id] || ""}
-                          onChange={(e) => handleComment(question.id, e.target.value)}
-                          placeholder="Por favor, explique sua avaliação..."
-                          rows={3}
-                          className="resize-none border-critical/50 focus:border-critical"
-                          required
-                        />
-                      </div>
-                    )}
-                  </div>
-                ))}
-
+              <div className="space-y-6 mb-8">
                 <div className="p-6 rounded-xl bg-muted/50 space-y-4">
                   <div>
-                    <h3 className="font-semibold text-foreground mb-2">
-                      Deixe suas críticas, sugestões ou elogios
+                    <h3 className="font-semibold text-foreground mb-2 text-lg">
+                      {currentQuestion.text}
                     </h3>
                     <p className="text-sm text-muted-foreground">
-                      💬 Espaço livre para registrar comentários sobre qualquer
-                      etapa do atendimento, sugestões de melhoria ou
-                      agradecimentos à equipe.
+                      💬 {currentQuestion.description}
                     </p>
                   </div>
-                  <Textarea
-                    value={generalComment}
-                    onChange={(e) => setGeneralComment(e.target.value)}
-                    placeholder="Seus comentários aqui..."
-                    rows={4}
-                    className="resize-none"
-                  />
+
+                  <RadioGroup
+                    value={ratings[currentQuestion.id]?.toString()}
+                    onValueChange={(value) =>
+                      handleRating(currentQuestion.id, parseInt(value))
+                    }
+                  >
+                    <div className="space-y-3">
+                      {currentQuestion.options.map((option) => (
+                        <div
+                          key={option.value}
+                          className="flex items-start space-x-3 p-3 rounded-lg hover:bg-background/50 transition-colors"
+                        >
+                          <RadioGroupItem
+                            value={option.value.toString()}
+                            id={`q${currentQuestion.id}-${option.value}`}
+                          />
+                          <Label
+                            htmlFor={`q${currentQuestion.id}-${option.value}`}
+                            className="flex-1 cursor-pointer"
+                          >
+                            <div className="font-medium">{option.label}</div>
+                            <div className="text-sm text-muted-foreground">
+                              {option.description}
+                            </div>
+                          </Label>
+                        </div>
+                      ))}
+                    </div>
+                  </RadioGroup>
+
+                  {isCommentRequired(currentQuestion.id) && (
+                    <div className="mt-4 space-y-2">
+                      <Label htmlFor={`comment-${currentQuestion.id}`} className="text-destructive font-semibold">
+                        Comentário obrigatório * {ratings[currentQuestion.id] === 1 ? "(Ponto Crítico - 3 dias)" : "(Revisar - 15 dias)"}
+                      </Label>
+                      <Textarea
+                        id={`comment-${currentQuestion.id}`}
+                        value={comments[currentQuestion.id] || ""}
+                        onChange={(e) => handleComment(currentQuestion.id, e.target.value)}
+                        placeholder="Por favor, explique sua avaliação..."
+                        rows={3}
+                        className="resize-none border-destructive/50 focus:border-destructive"
+                        required
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <Button
-                onClick={handleSubmit}
-                disabled={!canSubmit() || isSubmitting}
-                className="w-full"
-                size="lg"
-              >
-                {isSubmitting ? "Enviando..." : "Enviar Pesquisa"}
-              </Button>
+              <div className="flex gap-4">
+                {questionStep < surveyQuestions.length - 1 ? (
+                  <Button
+                    onClick={handleNextQuestion}
+                    disabled={!canProceedToNext()}
+                    className="w-full"
+                    size="lg"
+                  >
+                    Próxima Pergunta
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={handleSubmit}
+                    disabled={!canSubmit() || isSubmitting}
+                    className="w-full"
+                    size="lg"
+                  >
+                    {isSubmitting ? "Enviando..." : "Enviar Pesquisa"}
+                  </Button>
+                )}
+              </div>
             </>
           )}
         </div>
