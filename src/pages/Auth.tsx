@@ -62,7 +62,6 @@ export default function Auth() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              placeholder="qualidade@tecnoiso.com"
             />
           </div>
 

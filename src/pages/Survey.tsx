@@ -4,16 +4,94 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Star } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 const surveyQuestions = [
-  "Qualidade do produto/serviço",
-  "Atendimento da equipe",
-  "Prazo de entrega",
-  "Comunicação durante o processo",
-  "Custo-benefício",
+  {
+    id: 1,
+    text: "Área Comercial - Como você avalia o retorno de e-mails, a agilidade nas respostas e o suporte telefônico da nossa equipe comercial?",
+    description: "Considere fatores como clareza das informações, tempo de resposta e disponibilidade da equipe.",
+    type: "level" as const,
+    options: [
+      { value: 4, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
+      { value: 3, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
+      { value: 2, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
+      { value: 1, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
+    ],
+  },
+  {
+    id: 2,
+    text: "Atendimento e Recepção - Como você classifica o atendimento telefônico e a recepção presencial de clientes em nossa empresa?",
+    description: "Avalie cordialidade, atenção e disposição para ajudar.",
+    type: "level" as const,
+    options: [
+      { value: 4, label: "Ótimo", description: "Atendimento cordial e prestativo" },
+      { value: 3, label: "Bom", description: "Atendimento adequado e educado" },
+      { value: 2, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
+      { value: 1, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
+    ],
+  },
+  {
+    id: 3,
+    text: "Centro de Operações e Logística - Como você avalia a agilidade nas informações e a eficiência na entrega ou retirada de equipamentos?",
+    description: "Considere prazos, comunicação sobre status e cuidado com os equipamentos.",
+    type: "level" as const,
+    options: [
+      { value: 4, label: "Ótimo", description: "Processos rápidos e organizados" },
+      { value: 3, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
+      { value: 2, label: "Regular", description: "Atrasos ou falhas pontuais" },
+      { value: 1, label: "Ruim", description: "Processos lentos ou desorganizados" },
+    ],
+  },
+  {
+    id: 4,
+    text: "Manutenção - Como você avalia a qualidade do serviço de manutenção e a limpeza dos equipamentos após o reparo?",
+    description: "Leve em conta a qualidade técnica, o estado de conservação e o cuidado na devolução.",
+    type: "level" as const,
+    options: [
+      { value: 4, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
+      { value: 3, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
+      { value: 2, label: "Regular", description: "Pequenos pontos de melhoria" },
+      { value: 1, label: "Ruim", description: "Serviço insatisfatório ou equipamentos devolvidos sujos/danificados" },
+    ],
+  },
+  {
+    id: 5,
+    text: "Calibração e Limpeza - Como você classifica o serviço de calibração e limpeza dos equipamentos?",
+    description: "Avalie precisão, qualidade técnica e aparência final dos equipamentos calibrados.",
+    type: "level" as const,
+    options: [
+      { value: 4, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
+      { value: 3, label: "Bom", description: "Serviço confiável e bem executado" },
+      { value: 2, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
+      { value: 1, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
+    ],
+  },
+  {
+    id: 6,
+    text: "Certificados - Como você avalia o prazo de entrega dos certificados após a calibração?",
+    description: "Considere o cumprimento dos prazos informados e a clareza na comunicação sobre o status dos certificados.",
+    type: "level" as const,
+    options: [
+      { value: 4, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
+      { value: 3, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
+      { value: 2, label: "Regular", description: "Atrasos ocasionais" },
+      { value: 1, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
+    ],
+  },
+  {
+    id: 7,
+    text: "Satisfação Geral - Você recomendaria a Tecnoiso para outras empresas ou parceiros comerciais?",
+    description: "Sua resposta nos ajuda a medir o nível de satisfação geral com nossos serviços.",
+    type: "binary" as const,
+    options: [
+      { value: 5, label: "Sim", description: "Recomendo plenamente a Tecnoiso" },
+      { value: 1, label: "Não", description: "Não recomendaria no momento" },
+    ],
+  },
 ];
 
 export default function Survey() {
@@ -25,7 +103,7 @@ export default function Survey() {
     company: "",
   });
   const [ratings, setRatings] = useState<Record<number, number>>({});
-  const [comments, setComments] = useState<Record<number, string>>({});
+  const [generalComment, setGeneralComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleClientInfoSubmit = (e: React.FormEvent) => {
@@ -37,38 +115,22 @@ export default function Survey() {
     }
   };
 
-  const handleRating = (questionIndex: number, rating: number) => {
-    setRatings({ ...ratings, [questionIndex]: rating });
+  const handleRating = (questionId: number, rating: number) => {
+    setRatings({ ...ratings, [questionId]: rating });
   };
-
-  const handleComment = (questionIndex: number, comment: string) => {
-    setComments({ ...comments, [questionIndex]: comment });
-  };
-
-  const isCommentRequired = (rating: number) => rating < 3;
 
   const canSubmit = () => {
-    // Check if all questions are rated
-    if (Object.keys(ratings).length !== surveyQuestions.length) return false;
-
-    // Check if required comments are provided
-    for (let i = 0; i < surveyQuestions.length; i++) {
-      if (isCommentRequired(ratings[i]) && !comments[i]?.trim()) {
-        return false;
-      }
-    }
-    return true;
+    return Object.keys(ratings).length === surveyQuestions.length;
   };
 
   const handleSubmit = async () => {
     if (!canSubmit()) {
-      toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
+      toast.error("Por favor, complete todas as avaliações");
       return;
     }
 
     setIsSubmitting(true);
     try {
-      // Insert survey response
       const { data: surveyResponse, error: surveyError } = await supabase
         .from("survey_responses")
         .insert({
@@ -81,12 +143,11 @@ export default function Survey() {
 
       if (surveyError) throw surveyError;
 
-      // Insert survey items
-      const items = surveyQuestions.map((question, index) => ({
+      const items = surveyQuestions.map((question) => ({
         survey_response_id: surveyResponse.id,
-        question_text: question,
-        rating: ratings[index],
-        comment: comments[index] || null,
+        question_text: question.text,
+        rating: ratings[question.id],
+        comment: question.id === 7 ? generalComment || null : null,
       }));
 
       const { error: itemsError } = await supabase
@@ -117,7 +178,6 @@ export default function Survey() {
 
   return (
     <div className="min-h-screen relative overflow-hidden">
-      {/* Cloudinary Video Background */}
       <div className="absolute inset-0 z-0">
         <video
           autoPlay
@@ -127,30 +187,37 @@ export default function Survey() {
           className="w-full h-full object-cover"
         >
           <source
-            src="https://res.cloudinary.com/dvqhv29io/video/upload/v1/video_1_rnnccy"
+            src="https://res.cloudinary.com/dtnvhidiy/video/upload/v1736864518/V%C3%ADdeo_Tecnoiso_q2dmcz.mp4"
             type="video/mp4"
           />
         </video>
-        <div className="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+        <div className="absolute inset-0 bg-gradient-to-b from-background/80 via-background/70 to-background/90" />
       </div>
 
-      {/* Content */}
-      <div className="relative z-10 flex items-center justify-center min-h-screen p-4">
-        <div className="w-full max-w-2xl bg-card/95 backdrop-blur-lg rounded-2xl shadow-2xl p-8">
+      <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
+        <div className="w-full max-w-2xl bg-card/95 backdrop-blur-sm rounded-2xl shadow-2xl p-8">
           {step === 0 ? (
-            <form onSubmit={handleClientInfoSubmit} className="space-y-6">
-              <div className="text-center mb-8">
-                <h1 className="text-3xl font-bold text-foreground mb-2">
+            <>
+              <div className="flex items-center gap-4 mb-6">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => navigate("/")}
+                  className="hover:bg-accent"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <h1 className="text-3xl font-bold text-foreground">
                   Pesquisa de Satisfação
                 </h1>
-                <p className="text-muted-foreground">
-                  Sua opinião é muito importante para nós
-                </p>
               </div>
+              <p className="text-muted-foreground mb-8">
+                Por favor, preencha seus dados para começar
+              </p>
 
-              <div className="space-y-4">
+              <form onSubmit={handleClientInfoSubmit} className="space-y-6">
                 <div>
-                  <Label htmlFor="name">Nome completo</Label>
+                  <Label htmlFor="name">Nome Completo</Label>
                   <Input
                     id="name"
                     value={clientInfo.name}
@@ -158,6 +225,7 @@ export default function Survey() {
                       setClientInfo({ ...clientInfo, name: e.target.value })
                     }
                     required
+                    placeholder="Seu nome"
                   />
                 </div>
 
@@ -171,6 +239,7 @@ export default function Survey() {
                       setClientInfo({ ...clientInfo, email: e.target.value })
                     }
                     required
+                    placeholder="seu@email.com"
                   />
                 </div>
 
@@ -183,71 +252,97 @@ export default function Survey() {
                       setClientInfo({ ...clientInfo, company: e.target.value })
                     }
                     required
+                    placeholder="Nome da empresa"
                   />
                 </div>
-              </div>
 
-              <Button type="submit" className="w-full" size="lg">
-                Iniciar Pesquisa
-              </Button>
-            </form>
+                <Button type="submit" className="w-full" size="lg">
+                  Começar Pesquisa
+                </Button>
+              </form>
+            </>
           ) : (
-            <div className="space-y-8">
-              <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold text-foreground mb-2">
-                  Avalie sua experiência
+            <>
+              <div className="flex items-center gap-4 mb-6">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setStep(0)}
+                  className="hover:bg-accent"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <h2 className="text-2xl font-bold text-foreground">
+                  Avalie Nossos Serviços
                 </h2>
-                <p className="text-muted-foreground">
-                  Classifique de 0 a 5 estrelas cada aspecto
-                </p>
               </div>
 
-              <div className="space-y-6">
-                {surveyQuestions.map((question, index) => (
-                  <div key={index} className="space-y-3 p-4 border rounded-lg">
-                    <Label className="text-base font-semibold">{question}</Label>
-                    
-                    {/* Star Rating */}
-                    <div className="flex gap-2">
-                      {[0, 1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => handleRating(index, star)}
-                          className="transition-transform hover:scale-110"
-                        >
-                          <Star
-                            className={`w-8 h-8 ${
-                              (ratings[index] ?? -1) >= star
-                                ? "fill-primary text-primary"
-                                : "text-muted-foreground"
-                            }`}
-                          />
-                        </button>
-                      ))}
+              <div className="space-y-8 mb-8 max-h-[60vh] overflow-y-auto pr-2">
+                {surveyQuestions.map((question) => (
+                  <div
+                    key={question.id}
+                    className="p-6 rounded-xl bg-muted/50 space-y-4"
+                  >
+                    <div>
+                      <h3 className="font-semibold text-foreground mb-2">
+                        {question.text}
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        💬 {question.description}
+                      </p>
                     </div>
 
-                    {/* Comment field */}
-                    {ratings[index] !== undefined && (
-                      <div>
-                        <Label htmlFor={`comment-${index}`} className="text-sm">
-                          Comentário{" "}
-                          {isCommentRequired(ratings[index]) && (
-                            <span className="text-critical">(obrigatório)</span>
-                          )}
-                        </Label>
-                        <Textarea
-                          id={`comment-${index}`}
-                          value={comments[index] || ""}
-                          onChange={(e) => handleComment(index, e.target.value)}
-                          placeholder="Deixe seu comentário..."
-                          required={isCommentRequired(ratings[index])}
-                          className="mt-1"
-                        />
+                    <RadioGroup
+                      value={ratings[question.id]?.toString()}
+                      onValueChange={(value) =>
+                        handleRating(question.id, parseInt(value))
+                      }
+                    >
+                      <div className="space-y-3">
+                        {question.options.map((option) => (
+                          <div
+                            key={option.value}
+                            className="flex items-start space-x-3 p-3 rounded-lg hover:bg-background/50 transition-colors"
+                          >
+                            <RadioGroupItem
+                              value={option.value.toString()}
+                              id={`q${question.id}-${option.value}`}
+                            />
+                            <Label
+                              htmlFor={`q${question.id}-${option.value}`}
+                              className="flex-1 cursor-pointer"
+                            >
+                              <div className="font-medium">{option.label}</div>
+                              <div className="text-sm text-muted-foreground">
+                                {option.description}
+                              </div>
+                            </Label>
+                          </div>
+                        ))}
                       </div>
-                    )}
+                    </RadioGroup>
                   </div>
                 ))}
+
+                <div className="p-6 rounded-xl bg-muted/50 space-y-4">
+                  <div>
+                    <h3 className="font-semibold text-foreground mb-2">
+                      Deixe suas críticas, sugestões ou elogios
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      💬 Espaço livre para registrar comentários sobre qualquer
+                      etapa do atendimento, sugestões de melhoria ou
+                      agradecimentos à equipe.
+                    </p>
+                  </div>
+                  <Textarea
+                    value={generalComment}
+                    onChange={(e) => setGeneralComment(e.target.value)}
+                    placeholder="Seus comentários aqui..."
+                    rows={4}
+                    className="resize-none"
+                  />
+                </div>
               </div>
 
               <Button
@@ -258,7 +353,7 @@ export default function Survey() {
               >
                 {isSubmitting ? "Enviando..." : "Enviar Pesquisa"}
               </Button>
-            </div>
+            </>
           )}
         </div>
       </div>
