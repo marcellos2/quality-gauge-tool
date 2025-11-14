@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
+import gsap from "gsap";
 
 const surveyQuestions = [
   {
@@ -103,8 +104,21 @@ export default function Survey() {
     company: "",
   });
   const [ratings, setRatings] = useState<Record<number, number>>({});
+  const [comments, setComments] = useState<Record<number, string>>({});
   const [generalComment, setGeneralComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (cardRef.current) {
+      gsap.from(cardRef.current, {
+        scale: 0.9,
+        opacity: 0,
+        duration: 0.5,
+        ease: "power3.out",
+      });
+    }
+  }, [step]);
 
   const handleClientInfoSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,13 +133,37 @@ export default function Survey() {
     setRatings({ ...ratings, [questionId]: rating });
   };
 
+  const handleComment = (questionId: number, comment: string) => {
+    setComments({ ...comments, [questionId]: comment });
+  };
+
+  const isCommentRequired = (questionId: number) => {
+    const rating = ratings[questionId];
+    return rating !== undefined && rating <= 3;
+  };
+
   const canSubmit = () => {
-    return Object.keys(ratings).length === surveyQuestions.length;
+    // Check if all questions are answered
+    if (Object.keys(ratings).length !== surveyQuestions.length) {
+      return false;
+    }
+
+    // Check if all required comments are filled
+    for (const question of surveyQuestions) {
+      if (isCommentRequired(question.id)) {
+        const comment = comments[question.id];
+        if (!comment || comment.trim().length === 0) {
+          return false;
+        }
+      }
+    }
+
+    return true;
   };
 
   const handleSubmit = async () => {
     if (!canSubmit()) {
-      toast.error("Por favor, complete todas as avaliações");
+      toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
       return;
     }
 
@@ -147,7 +185,7 @@ export default function Survey() {
         survey_response_id: surveyResponse.id,
         question_text: question.text,
         rating: ratings[question.id],
-        comment: question.id === 7 ? generalComment || null : null,
+        comment: comments[question.id] || null,
       }));
 
       const { error: itemsError } = await supabase
@@ -177,8 +215,8 @@ export default function Survey() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden">
-      <div className="absolute inset-0 z-0">
+    <div className="min-h-screen relative overflow-hidden bg-background">
+      <div className="absolute inset-0 z-0 opacity-30">
         <video
           autoPlay
           loop
@@ -191,11 +229,13 @@ export default function Survey() {
             type="video/mp4"
           />
         </video>
-        <div className="absolute inset-0 bg-gradient-to-b from-background/80 via-background/70 to-background/90" />
       </div>
 
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
-        <div className="w-full max-w-2xl bg-card/95 backdrop-blur-sm rounded-2xl shadow-2xl p-8">
+        <div
+          ref={cardRef}
+          className="w-full max-w-3xl bg-card backdrop-blur-sm rounded-2xl shadow-2xl p-8 border border-border"
+        >
           {step === 0 ? (
             <>
               <div className="flex items-center gap-4 mb-6">
@@ -281,7 +321,7 @@ export default function Survey() {
                 {surveyQuestions.map((question) => (
                   <div
                     key={question.id}
-                    className="p-6 rounded-xl bg-muted/50 space-y-4"
+                    className="p-6 rounded-xl bg-muted/50 space-y-4 transition-all hover:bg-muted/70"
                   >
                     <div>
                       <h3 className="font-semibold text-foreground mb-2">
@@ -321,6 +361,23 @@ export default function Survey() {
                         ))}
                       </div>
                     </RadioGroup>
+
+                    {isCommentRequired(question.id) && (
+                      <div className="mt-4 space-y-2">
+                        <Label htmlFor={`comment-${question.id}`} className="text-critical">
+                          Comentário obrigatório *
+                        </Label>
+                        <Textarea
+                          id={`comment-${question.id}`}
+                          value={comments[question.id] || ""}
+                          onChange={(e) => handleComment(question.id, e.target.value)}
+                          placeholder="Por favor, explique sua avaliação..."
+                          rows={3}
+                          className="resize-none border-critical/50 focus:border-critical"
+                          required
+                        />
+                      </div>
+                    )}
                   </div>
                 ))}
 
