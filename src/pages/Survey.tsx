@@ -272,7 +272,7 @@ export default function Survey() {
           className="w-full h-full object-cover"
         >
           <source
-            src="https://res.cloudinary.com/dtnvhidiy/video/upload/v1736864518/V%C3%ADdeo_Tecnoiso_q2dmcz.mp4"
+            src="https://res.cloudinary.com/dvqhv29io/video/upload/v1/video_1_rnnccy.mp4"
             type="video/mp4"
           />
         </video>

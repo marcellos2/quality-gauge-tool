@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { LogOut, AlertCircle, Clock, CheckCircle2 } from "lucide-react";
+import gsap from "gsap";
 
 interface SurveyResponse {
   id: string;
@@ -41,6 +42,8 @@ export default function Dashboard() {
   const [selectedItem, setSelectedItem] = useState<SurveyItem | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState("");
   const [loading, setLoading] = useState(true);
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const surveysRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     checkAuth();
@@ -64,6 +67,26 @@ export default function Dashboard() {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  useEffect(() => {
+    if (cardsRef.current) {
+      gsap.fromTo(
+        cardsRef.current.children,
+        { y: 30, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: "power2.out" }
+      );
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    if (surveysRef.current && !loading) {
+      gsap.fromTo(
+        surveysRef.current.children,
+        { x: -30, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.4, stagger: 0.05, ease: "power2.out" }
+      );
+    }
+  }, [surveys, loading]);
 
   const checkAuth = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -160,11 +183,20 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
+      <header className="border-b bg-card/80 backdrop-blur-sm sticky top-0 z-50 shadow-sm">
         <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold">Painel da Qualidade</h1>
-          <Button onClick={handleLogout} variant="outline" size="sm">
+          <div className="flex items-center gap-4">
+            <img 
+              src="https://tecnoiso.com.br/wp-content/uploads/2023/11/logo-1.png" 
+              alt="Tecnoiso Logo" 
+              className="h-10"
+            />
+            <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+              Painel da Qualidade
+            </h1>
+          </div>
+          <Button onClick={handleLogout} variant="outline" size="sm" className="hover:bg-destructive/10">
             <LogOut className="w-4 h-4 mr-2" />
             Sair
           </Button>
@@ -172,47 +204,67 @@ export default function Dashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <Card className="p-6">
+        <div ref={cardsRef} className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <Card className="p-6 hover:shadow-lg transition-all duration-300 border-l-4 border-l-destructive bg-gradient-to-br from-card to-destructive/5">
             <div className="flex items-center gap-4">
-              <AlertCircle className="w-10 h-10 text-critical" />
+              <div className="p-3 rounded-full bg-destructive/10">
+                <AlertCircle className="w-10 h-10 text-destructive" />
+              </div>
               <div>
-                <p className="text-sm text-muted-foreground">Críticas</p>
-                <p className="text-3xl font-bold">{getCriticalSurveys().length}</p>
+                <p className="text-sm text-muted-foreground font-medium">Críticas</p>
+                <p className="text-4xl font-bold bg-gradient-to-r from-destructive to-destructive/60 bg-clip-text text-transparent">
+                  {getCriticalSurveys().length}
+                </p>
               </div>
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="p-6 hover:shadow-lg transition-all duration-300 border-l-4 border-l-warning bg-gradient-to-br from-card to-warning/5">
             <div className="flex items-center gap-4">
-              <Clock className="w-10 h-10 text-warning" />
+              <div className="p-3 rounded-full bg-warning/10">
+                <Clock className="w-10 h-10 text-warning" />
+              </div>
               <div>
-                <p className="text-sm text-muted-foreground">Pendentes</p>
-                <p className="text-3xl font-bold">{getPendingSurveys().length}</p>
+                <p className="text-sm text-muted-foreground font-medium">Pendentes</p>
+                <p className="text-4xl font-bold bg-gradient-to-r from-warning to-warning/60 bg-clip-text text-transparent">
+                  {getPendingSurveys().length}
+                </p>
               </div>
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="p-6 hover:shadow-lg transition-all duration-300 border-l-4 border-l-success bg-gradient-to-br from-card to-success/5">
             <div className="flex items-center gap-4">
-              <CheckCircle2 className="w-10 h-10 text-success" />
+              <div className="p-3 rounded-full bg-success/10">
+                <CheckCircle2 className="w-10 h-10 text-success" />
+              </div>
               <div>
-                <p className="text-sm text-muted-foreground">Resolvidas</p>
-                <p className="text-3xl font-bold">{getResolvedSurveys().length}</p>
+                <p className="text-sm text-muted-foreground font-medium">Resolvidas</p>
+                <p className="text-4xl font-bold bg-gradient-to-r from-success to-success/60 bg-clip-text text-transparent">
+                  {getResolvedSurveys().length}
+                </p>
               </div>
             </div>
           </Card>
         </div>
 
         <Tabs defaultValue="all" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="all">Todas</TabsTrigger>
-            <TabsTrigger value="critical">Críticas</TabsTrigger>
-            <TabsTrigger value="pending">Pendentes</TabsTrigger>
-            <TabsTrigger value="resolved">Resolvidas</TabsTrigger>
+          <TabsList className="bg-muted/50 p-1">
+            <TabsTrigger value="all" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              Todas
+            </TabsTrigger>
+            <TabsTrigger value="critical" className="data-[state=active]:bg-destructive data-[state=active]:text-destructive-foreground">
+              Críticas
+            </TabsTrigger>
+            <TabsTrigger value="pending" className="data-[state=active]:bg-warning data-[state=active]:text-warning-foreground">
+              Pendentes
+            </TabsTrigger>
+            <TabsTrigger value="resolved" className="data-[state=active]:bg-success data-[state=active]:text-success-foreground">
+              Resolvidas
+            </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="all" className="space-y-4">
+          <TabsContent value="all" className="space-y-4" ref={surveysRef}>
             {surveys.map((survey) => (
               <SurveyCard
                 key={survey.id}
