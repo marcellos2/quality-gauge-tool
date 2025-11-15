@@ -281,7 +281,7 @@ export default function Survey() {
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
         <div
           ref={cardRef}
-          className="w-full max-w-3xl bg-card backdrop-blur-sm rounded-2xl shadow-2xl p-8 border border-border"
+          className="w-full max-w-2xl bg-white/10 backdrop-blur-md rounded-2xl shadow-2xl p-6 border border-white/20"
         >
           {step === 0 ? (
             <>
@@ -291,17 +291,17 @@ export default function Survey() {
                   alt="Tecnoiso Logo" 
                   className="h-16 mb-4"
                 />
-                <h1 className="text-3xl font-bold text-foreground text-center">
+                <h1 className="text-3xl font-bold text-white text-center">
                   Pesquisa de Satisfação
                 </h1>
               </div>
-              <p className="text-muted-foreground mb-8 text-center">
+              <p className="text-white/80 mb-8 text-center">
                 Por favor, preencha seus dados para começar
               </p>
 
               <form onSubmit={handleClientInfoSubmit} className="space-y-6">
                 <div>
-                  <Label htmlFor="name">Nome Completo</Label>
+                  <Label htmlFor="name" className="text-white">Nome Completo</Label>
                   <Input
                     id="name"
                     value={clientInfo.name}
@@ -314,7 +314,7 @@ export default function Survey() {
                 </div>
 
                 <div>
-                  <Label htmlFor="email">E-mail</Label>
+                  <Label htmlFor="email" className="text-white">E-mail</Label>
                   <Input
                     id="email"
                     type="email"
@@ -328,7 +328,7 @@ export default function Survey() {
                 </div>
 
                 <div>
-                  <Label htmlFor="company">Empresa</Label>
+                  <Label htmlFor="company" className="text-white">Empresa</Label>
                   <Input
                     id="company"
                     value={clientInfo.company}
@@ -352,7 +352,7 @@ export default function Survey() {
                   variant="ghost"
                   size="icon"
                   onClick={() => questionStep === 0 ? setStep(0) : handlePrevQuestion()}
-                  className="hover:bg-accent"
+                  className="hover:bg-white/10 text-white"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
@@ -362,7 +362,7 @@ export default function Survey() {
                     alt="Tecnoiso Logo" 
                     className="h-12 mb-2"
                   />
-                  <h2 className="text-xl font-bold text-foreground">
+                  <h2 className="text-xl font-bold text-white">
                     Pergunta {questionStep + 1} de {surveyQuestions.length}
                   </h2>
                 </div>
@@ -370,12 +370,12 @@ export default function Survey() {
               </div>
 
               <div className="space-y-6 mb-8">
-                <div className="p-6 rounded-xl bg-muted/50 space-y-4">
+                <div className="p-6 rounded-xl bg-white/5 space-y-4">
                   <div>
-                    <h3 className="font-semibold text-foreground mb-2 text-lg">
+                    <h3 className="font-semibold text-white mb-2 text-lg">
                       {currentQuestion.text}
                     </h3>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-white/70">
                       💬 {currentQuestion.description}
                     </p>
                   </div>
@@ -390,7 +390,7 @@ export default function Survey() {
                       {currentQuestion.options.map((option) => (
                         <div
                           key={option.value}
-                          className="flex items-start space-x-3 p-3 rounded-lg hover:bg-background/50 transition-colors"
+                          className="flex items-start space-x-3 p-3 rounded-lg hover:bg-white/10 transition-colors"
                         >
                           <RadioGroupItem
                             value={option.value.toString()}
@@ -398,10 +398,10 @@ export default function Survey() {
                           />
                           <Label
                             htmlFor={`q${currentQuestion.id}-${option.value}`}
-                            className="flex-1 cursor-pointer"
+                            className="flex-1 cursor-pointer text-white"
                           >
                             <div className="font-medium">{option.label}</div>
-                            <div className="text-sm text-muted-foreground">
+                            <div className="text-sm text-white/60">
                               {option.description}
                             </div>
                           </Label>
@@ -412,7 +412,7 @@ export default function Survey() {
 
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
-                      <Label htmlFor={`comment-${currentQuestion.id}`} className="text-destructive font-semibold">
+                      <Label htmlFor={`comment-${currentQuestion.id}`} className="text-red-300 font-semibold">
                         Comentário obrigatório * {ratings[currentQuestion.id] === 1 ? "(Ponto Crítico - 3 dias)" : "(Revisar - 15 dias)"}
                       </Label>
                       <Textarea
@@ -421,7 +421,7 @@ export default function Survey() {
                         onChange={(e) => handleComment(currentQuestion.id, e.target.value)}
                         placeholder="Por favor, explique sua avaliação..."
                         rows={3}
-                        className="resize-none border-destructive/50 focus:border-destructive"
+                        className="resize-none border-red-300/50 focus:border-red-300"
                         required
                       />
                     </div>
