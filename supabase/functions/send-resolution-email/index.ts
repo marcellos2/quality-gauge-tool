@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { SmtpClient } from "https://deno.land/x/smtp/mod.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -53,16 +54,33 @@ serve(async (req) => {
       </div>
     `;
 
-    const gmailUser = Deno.env.get('GMAIL_USER');
+const gmailUser = Deno.env.get('GMAIL_USER');
+const gmailPass = Deno.env.get('GMAIL_APP_PASSWORD');
 
-    console.log('Resolution email prepared for:', clientEmail);
+if (!gmailUser || !gmailPass) {
+  throw new Error('Missing Gmail credentials. Please configure GMAIL_USER and GMAIL_APP_PASSWORD secrets.');
+}
 
-    const emailData = {
-      to: clientEmail,
-      from: gmailUser,
-      subject,
-      html: htmlBody,
-    };
+console.log('Resolution email prepared for:', clientEmail);
+
+const client = new SmtpClient();
+await client.connectTLS({
+  hostname: "smtp.gmail.com",
+  port: 465,
+  username: gmailUser,
+  password: gmailPass,
+});
+
+const testRecipient = "mclsouza1613ad@gmail.com";
+
+await client.send({
+  from: gmailUser,
+  to: `${clientEmail}, mclsouza1613ad@gmail.com`,
+  subject,
+  content: `Content-Type: text/html; charset=utf-8\r\n\r\n${htmlBody}`,
+});
+
+await client.close();
 
     return new Response(
       JSON.stringify({ 

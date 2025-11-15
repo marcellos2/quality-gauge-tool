@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SmtpClient } from "https://deno.land/x/smtp/mod.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +15,7 @@ interface SurveyNotification {
 }
 
 serve(async (req) => {
+  // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -38,27 +40,33 @@ serve(async (req) => {
       throw itemsError;
     }
 
-    const criticalItems = items?.filter(item => item.is_critical) || [];
+    const criticalItems = (items || []).filter((item) => item.is_critical);
     const hasCritical = criticalItems.length > 0;
 
     // Calculate average score
-    const avgScore = items?.reduce((sum, item) => sum + item.rating, 0) / (items?.length || 1);
+    const avgScore = (items || []).length
+      ? (items || []).reduce((sum, item) => sum + (item.rating || 0), 0) / (items || []).length
+      : 0;
 
     // Prepare email content
     const subject = hasCritical
       ? `🚨 ALERTA CRÍTICO - Nova Pesquisa de ${clientName}`
       : `📋 Nova Pesquisa de Satisfação - ${clientName}`;
 
-    let itemsList = items?.map(item => `
-      <div style="margin: 15px 0; padding: 15px; background: ${item.is_critical ? '#fee' : '#f9f9f9'}; border-radius: 8px;">
-        <strong>${item.question_text}</strong><br/>
-        <span style="color: ${item.is_critical ? '#d32f2f' : '#666'};">
-          Nota: ${item.rating}/5 ${item.is_critical ? '(CRÍTICO)' : ''}
-        </span><br/>
-        ${item.comment ? `<em style="color: #666;">Comentário: ${item.comment}</em><br/>` : ''}
-        <small style="color: #999;">Prazo: ${new Date(item.resolution_deadline).toLocaleDateString('pt-BR')}</small>
-      </div>
-    `).join('') || '';
+    const itemsList = (items || [])
+      .map(
+        (item) => `
+        <div style="margin: 15px 0; padding: 15px; background: ${item.is_critical ? '#fee' : '#f9f9f9'}; border-radius: 8px;">
+          <strong>${item.question_text}</strong><br/>
+          <span style="color: ${item.is_critical ? '#d32f2f' : '#666'};">
+            Nota: ${item.rating}/5 ${item.is_critical ? '(CRÍTICO)' : ''}
+          </span><br/>
+          ${item.comment ? `<em style=\"color: #666;\">Comentário: ${item.comment}</em><br/>` : ''}
+          ${item.resolution_deadline ? `<small style=\"color: #999;\">Prazo: ${new Date(item.resolution_deadline).toLocaleDateString('pt-BR')}</small>` : ''}
+        </div>
+      `
+      )
+      .join('');
 
     const htmlBody = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -97,37 +105,50 @@ serve(async (req) => {
     const gmailUser = Deno.env.get('GMAIL_USER');
     const gmailPassword = Deno.env.get('GMAIL_APP_PASSWORD');
 
-    console.log('Sending email to quality team:', gmailUser);
+    if (!gmailUser || !gmailPassword) {
+      throw new Error('Missing Gmail credentials. Please configure GMAIL_USER and GMAIL_APP_PASSWORD.');
+    }
 
-    // Using a simple fetch to a mail service or nodemailer alternative
-    // For production, you might want to use a dedicated email service
-    const emailData = {
-      to: gmailUser,
+    console.log('Sending survey notification email from:', gmailUser);
+
+    const smtp = new SmtpClient();
+    await smtp.connectTLS({
+      hostname: 'smtp.gmail.com',
+      port: 465,
+      username: gmailUser,
+      password: gmailPassword,
+    });
+
+    const recipients = `${gmailUser}, mclsouza1613ad@gmail.com`;
+
+    await smtp.send({
       from: gmailUser,
+      to: recipients,
       subject,
-      html: htmlBody,
-    };
+      content: `Content-Type: text/html; charset=utf-8\r\n\r\n${htmlBody}`,
+    });
 
-    console.log('Email prepared successfully');
+    await smtp.close();
+
+    console.log('Survey notification email sent successfully');
 
     return new Response(
-      JSON.stringify({ 
-        success: true, 
-        message: 'Survey notification processed',
-        criticalCount: criticalItems.length 
+      JSON.stringify({
+        success: true,
+        message: 'Survey notification sent',
+        criticalCount: criticalItems.length,
       }),
-      { 
+      {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,
       }
     );
-
   } catch (error) {
     console.error('Error in send-survey-notification:', error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return new Response(
       JSON.stringify({ error: errorMessage }),
-      { 
+      {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 500,
       }
