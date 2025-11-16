@@ -106,6 +106,7 @@ export default function Survey() {
   });
   const [ratings, setRatings] = useState<Record<number, number>>({});
   const [comments, setComments] = useState<Record<number, string>>({});
+  const [generalFeedback, setGeneralFeedback] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -173,6 +174,7 @@ export default function Survey() {
           client_name: clientInfo.name,
           client_email: clientInfo.email,
           company: clientInfo.company,
+          general_feedback: generalFeedback || null,
         })
         .select()
         .single();
@@ -428,6 +430,27 @@ export default function Survey() {
                   )}
                 </div>
               </div>
+
+              {questionStep === surveyQuestions.length - 1 && (
+                <div className="p-6 rounded-xl bg-white/5 space-y-4 mb-6">
+                  <div>
+                    <Label htmlFor="general-feedback" className="text-white font-semibold">
+                      Deixe suas críticas, sugestões ou elogios
+                    </Label>
+                    <p className="text-sm text-white/70 mb-2">
+                      💬 Espaço livre para registrar comentários sobre qualquer etapa do atendimento, sugestões de melhoria ou agradecimentos à equipe.
+                    </p>
+                    <Textarea
+                      id="general-feedback"
+                      value={generalFeedback}
+                      onChange={(e) => setGeneralFeedback(e.target.value)}
+                      placeholder="Escreva aqui seu comentário geral..."
+                      rows={4}
+                      className="resize-none"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="flex gap-4">
                 {questionStep < surveyQuestions.length - 1 ? (

@@ -91,6 +91,7 @@ export type Database = {
           client_name: string
           company: string
           created_at: string | null
+          general_feedback: string | null
           has_critical_issues: boolean | null
           id: string
           overall_score: number | null
@@ -101,6 +102,7 @@ export type Database = {
           client_name: string
           company: string
           created_at?: string | null
+          general_feedback?: string | null
           has_critical_issues?: boolean | null
           id?: string
           overall_score?: number | null
@@ -111,6 +113,7 @@ export type Database = {
           client_name?: string
           company?: string
           created_at?: string | null
+          general_feedback?: string | null
           has_critical_issues?: boolean | null
           id?: string
           overall_score?: number | null
