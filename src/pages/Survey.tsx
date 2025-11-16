@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 import gsap from "gsap";
+import tecnoIsoLogo from "@/assets/tecnoiso-logo.png";
 
 const surveyQuestions = [
   {
@@ -161,12 +162,20 @@ export default function Survey() {
   };
 
   const handleSubmit = async () => {
+    console.log("=== INICIANDO SUBMIT DA PESQUISA ===");
+    console.log("Ratings:", ratings);
+    console.log("Comments:", comments);
+    console.log("CanSubmit:", canSubmit());
+    
     if (!canSubmit()) {
       toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
+      console.error("Validação falhou - pesquisa incompleta");
       return;
     }
 
     setIsSubmitting(true);
+    console.log("Enviando dados da pesquisa...");
+    
     try {
       const { data: surveyResponse, error: surveyError } = await supabase
         .from("survey_responses")
@@ -179,7 +188,12 @@ export default function Survey() {
         .select()
         .single();
 
-      if (surveyError) throw surveyError;
+      if (surveyError) {
+        console.error("Erro ao inserir survey_responses:", surveyError);
+        throw surveyError;
+      }
+      
+      console.log("Survey response criado:", surveyResponse);
 
       const items = surveyQuestions.map((question) => {
         const rating = ratings[question.id];
@@ -206,14 +220,22 @@ export default function Survey() {
         };
       });
 
+      console.log("Inserindo survey items:", items);
+      
       const { error: itemsError } = await supabase
         .from("survey_items")
         .insert(items);
 
-      if (itemsError) throw itemsError;
+      if (itemsError) {
+        console.error("Erro ao inserir survey_items:", itemsError);
+        throw itemsError;
+      }
+      
+      console.log("Survey items inseridos com sucesso");
 
       // Call edge function to send notification email
-      await supabase.functions.invoke("send-survey-notification", {
+      console.log("Chamando edge function para enviar email...");
+      const { data: emailData, error: emailError } = await supabase.functions.invoke("send-survey-notification", {
         body: {
           surveyId: surveyResponse.id,
           clientName: clientInfo.name,
@@ -221,11 +243,19 @@ export default function Survey() {
           company: clientInfo.company,
         },
       });
+      
+      if (emailError) {
+        console.error("Erro ao enviar email:", emailError);
+        // Não bloqueia o fluxo se o email falhar
+      } else {
+        console.log("Email enviado com sucesso:", emailData);
+      }
 
+      console.log("=== PESQUISA FINALIZADA COM SUCESSO ===");
       toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
       navigate("/thank-you");
     } catch (error) {
-      console.error("Error submitting survey:", error);
+      console.error("ERRO AO SUBMETER PESQUISA:", error);
       toast.error("Erro ao enviar pesquisa. Por favor, tente novamente.");
     } finally {
       setIsSubmitting(false);
@@ -265,7 +295,7 @@ export default function Survey() {
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
-      <div className="absolute inset-0 z-0 opacity-30">
+      <div className="absolute inset-0 z-0 opacity-10">
         <video
           autoPlay
           loop
@@ -289,9 +319,9 @@ export default function Survey() {
             <>
               <div className="flex flex-col items-center mb-6">
                 <img 
-                  src="https://tecnoiso.com.br/wp-content/uploads/2023/11/logo-1.png" 
+                  src={tecnoIsoLogo} 
                   alt="Tecnoiso Logo" 
-                  className="h-16 mb-4"
+                  className="h-12 mb-4"
                 />
                 <h1 className="text-3xl font-bold text-white text-center">
                   Pesquisa de Satisfação
@@ -360,9 +390,9 @@ export default function Survey() {
                 </Button>
                 <div className="flex flex-col items-center flex-1">
                   <img 
-                    src="https://tecnoiso.com.br/wp-content/uploads/2023/11/logo-1.png" 
+                    src={tecnoIsoLogo} 
                     alt="Tecnoiso Logo" 
-                    className="h-12 mb-2"
+                    className="h-10 mb-2"
                   />
                   <h2 className="text-xl font-bold text-white">
                     Pergunta {questionStep + 1} de {surveyQuestions.length}
