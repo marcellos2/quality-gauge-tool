@@ -18,10 +18,11 @@ const surveyQuestions = [
     description: "Considere fatores como clareza das informações, tempo de resposta e disponibilidade da equipe.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
-      { value: 3, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
-      { value: 2, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
-      { value: 1, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
+      { value: 5, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
+      { value: 4, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
+      { value: 3, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
+      { value: 2, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
+      { value: 1, label: "Péssimo", description: "Problemas graves de comunicação e atendimento" },
     ],
   },
   {
@@ -30,10 +31,11 @@ const surveyQuestions = [
     description: "Avalie cordialidade, atenção e disposição para ajudar.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Atendimento cordial e prestativo" },
-      { value: 3, label: "Bom", description: "Atendimento adequado e educado" },
-      { value: 2, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
-      { value: 1, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
+      { value: 5, label: "Ótimo", description: "Atendimento cordial e prestativo" },
+      { value: 4, label: "Bom", description: "Atendimento adequado e educado" },
+      { value: 3, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
+      { value: 2, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
+      { value: 1, label: "Péssimo", description: "Atendimento inadequado e problemas graves" },
     ],
   },
   {
@@ -42,10 +44,11 @@ const surveyQuestions = [
     description: "Considere prazos, comunicação sobre status e cuidado com os equipamentos.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Processos rápidos e organizados" },
-      { value: 3, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
-      { value: 2, label: "Regular", description: "Atrasos ou falhas pontuais" },
-      { value: 1, label: "Ruim", description: "Processos lentos ou desorganizados" },
+      { value: 5, label: "Ótimo", description: "Processos rápidos e organizados" },
+      { value: 4, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
+      { value: 3, label: "Regular", description: "Atrasos ou falhas pontuais" },
+      { value: 2, label: "Ruim", description: "Processos lentos ou desorganizados" },
+      { value: 1, label: "Péssimo", description: "Problemas graves de logística" },
     ],
   },
   {
@@ -54,10 +57,11 @@ const surveyQuestions = [
     description: "Leve em conta a qualidade técnica, o estado de conservação e o cuidado na devolução.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
-      { value: 3, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
-      { value: 2, label: "Regular", description: "Pequenos pontos de melhoria" },
-      { value: 1, label: "Ruim", description: "Serviço insatisfatório ou equipamentos devolvidos sujos/danificados" },
+      { value: 5, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
+      { value: 4, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
+      { value: 3, label: "Regular", description: "Pequenos pontos de melhoria" },
+      { value: 2, label: "Ruim", description: "Serviço insatisfatório ou equipamentos com problemas" },
+      { value: 1, label: "Péssimo", description: "Equipamentos devolvidos sujos ou danificados" },
     ],
   },
   {
@@ -66,10 +70,11 @@ const surveyQuestions = [
     description: "Avalie precisão, qualidade técnica e aparência final dos equipamentos calibrados.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
-      { value: 3, label: "Bom", description: "Serviço confiável e bem executado" },
-      { value: 2, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
-      { value: 1, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
+      { value: 5, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
+      { value: 4, label: "Bom", description: "Serviço confiável e bem executado" },
+      { value: 3, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
+      { value: 2, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
+      { value: 1, label: "Péssimo", description: "Serviço inadequado com problemas graves" },
     ],
   },
   {
@@ -78,10 +83,11 @@ const surveyQuestions = [
     description: "Considere o cumprimento dos prazos informados e a clareza na comunicação sobre o status dos certificados.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
-      { value: 3, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
-      { value: 2, label: "Regular", description: "Atrasos ocasionais" },
-      { value: 1, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
+      { value: 5, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
+      { value: 4, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
+      { value: 3, label: "Regular", description: "Atrasos ocasionais" },
+      { value: 2, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
+      { value: 1, label: "Péssimo", description: "Problemas graves nos prazos de entrega" },
     ],
   },
   {
@@ -137,18 +143,44 @@ export default function Survey() {
     setComments({ ...comments, [questionId]: comment });
   };
 
+  // Comentário obrigatório para Regular (3), Ruim (2) ou Péssimo (1)
   const isCommentRequired = (questionId: number) => {
     const rating = ratings[questionId];
-    return rating !== undefined && rating <= 2;
+    return rating !== undefined && rating <= 3;
+  };
+
+  // Calcular nota geral corretamente (média de 1 a 5)
+  const calculateOverallScore = () => {
+    const ratingValues = Object.values(ratings);
+    if (ratingValues.length === 0) return 0;
+    const sum = ratingValues.reduce((acc, val) => acc + val, 0);
+    return sum / ratingValues.length;
+  };
+
+  // Categorizar avaliação
+  const categorizeRating = (rating: number): 'elogio' | 'tratativa' | 'critico' => {
+    if (rating >= 4) return 'elogio';      // Ótimo (5) e Bom (4)
+    if (rating === 3) return 'tratativa';  // Regular (3)
+    return 'critico';                      // Ruim (2) e Péssimo (1)
+  };
+
+  // Determinar prazo de resolução
+  const getResolutionDeadline = (rating: number): string | null => {
+    if (rating <= 2) {
+      // Crítico (Ruim ou Péssimo): 3 dias
+      return new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    } else if (rating === 3) {
+      // Tratativa (Regular): 15 dias
+      return new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
+    }
+    return null; // Elogios não precisam de resolução
   };
 
   const canSubmit = () => {
-    // Check if all questions are answered
     if (Object.keys(ratings).length !== surveyQuestions.length) {
       return false;
     }
 
-    // Check if all required comments are filled
     for (const question of surveyQuestions) {
       if (isCommentRequired(question.id)) {
         const comment = comments[question.id];
@@ -163,20 +195,24 @@ export default function Survey() {
 
   const handleSubmit = async () => {
     console.log("=== INICIANDO SUBMIT DA PESQUISA ===");
-    console.log("Ratings:", ratings);
-    console.log("Comments:", comments);
-    console.log("CanSubmit:", canSubmit());
     
     if (!canSubmit()) {
       toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
-      console.error("Validação falhou - pesquisa incompleta");
       return;
     }
 
     setIsSubmitting(true);
-    console.log("Enviando dados da pesquisa...");
     
     try {
+      // Calcular nota geral corretamente
+      const overallScore = calculateOverallScore();
+      
+      // Verificar se há itens críticos (notas 1 ou 2)
+      const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
+      
+      // Determinar status inicial
+      const initialStatus = hasCriticalIssues ? "pending" : "resolved";
+
       const { data: surveyResponse, error: surveyError } = await supabase
         .from("survey_responses")
         .insert({
@@ -184,30 +220,19 @@ export default function Survey() {
           client_email: clientInfo.email,
           company: clientInfo.company,
           general_feedback: generalFeedback || null,
+          overall_score: overallScore,
+          has_critical_issues: hasCriticalIssues,
+          status: initialStatus,
         })
         .select()
         .single();
 
-      if (surveyError) {
-        console.error("Erro ao inserir survey_responses:", surveyError);
-        throw surveyError;
-      }
-      
-      console.log("Survey response criado:", surveyResponse);
+      if (surveyError) throw surveyError;
 
       const items = surveyQuestions.map((question) => {
         const rating = ratings[question.id];
-        const isCritical = rating === 1; // Ruim
-        const needsReview = rating === 2; // Regular
-        
-        let resolutionDeadline = null;
-        if (isCritical) {
-          // 3 dias para resolver pontos críticos
-          resolutionDeadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
-        } else if (needsReview) {
-          // 15 dias para revisar
-          resolutionDeadline = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
-        }
+        const category = categorizeRating(rating);
+        const isCritical = category === 'critico';
         
         return {
           survey_response_id: surveyResponse.id,
@@ -215,43 +240,35 @@ export default function Survey() {
           rating: rating,
           comment: comments[question.id] || null,
           is_critical: isCritical,
-          is_comment_required: rating <= 2,
-          resolution_deadline: resolutionDeadline,
+          is_comment_required: isCommentRequired(question.id),
+          resolution_deadline: getResolutionDeadline(rating),
         };
       });
 
-      console.log("Inserindo survey items:", items);
-      
       const { error: itemsError } = await supabase
         .from("survey_items")
         .insert(items);
 
-      if (itemsError) {
-        console.error("Erro ao inserir survey_items:", itemsError);
-        throw itemsError;
-      }
-      
-      console.log("Survey items inseridos com sucesso");
+      if (itemsError) throw itemsError;
 
-      // Call edge function to send notification email
-      console.log("Chamando edge function para enviar email...");
-      const { data: emailData, error: emailError } = await supabase.functions.invoke("send-survey-notification", {
-        body: {
-          surveyId: surveyResponse.id,
-          clientName: clientInfo.name,
-          clientEmail: clientInfo.email,
-          company: clientInfo.company,
-        },
-      });
-      
-      if (emailError) {
-        console.error("Erro ao enviar email:", emailError);
-        // Não bloqueia o fluxo se o email falhar
-      } else {
-        console.log("Email enviado com sucesso:", emailData);
+      // Enviar notificação apenas se houver problemas
+      const criticalCount = items.filter(i => i.is_critical).length;
+      const treatmentCount = items.filter(i => !i.is_critical && i.resolution_deadline).length;
+
+      if (hasCriticalIssues || treatmentCount > 0) {
+        await supabase.functions.invoke("send-survey-notification", {
+          body: {
+            surveyId: surveyResponse.id,
+            clientName: clientInfo.name,
+            clientEmail: clientInfo.email,
+            company: clientInfo.company,
+            criticalCount,
+            treatmentCount,
+            overallScore: overallScore.toFixed(2),
+          },
+        });
       }
 
-      console.log("=== PESQUISA FINALIZADA COM SUCESSO ===");
       toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
       navigate("/thank-you");
     } catch (error) {
@@ -293,6 +310,13 @@ export default function Survey() {
     }
   };
 
+  // Função para obter a cor e o texto do badge baseado na nota
+  const getRatingBadge = (rating: number) => {
+    if (rating >= 4) return { color: "bg-green-500", text: "Elogio", icon: "🎉" };
+    if (rating === 3) return { color: "bg-yellow-500", text: "Tratativa - 15 dias", icon: "⚠️" };
+    return { color: "bg-red-500", text: "Crítico - 3 dias", icon: "🚨" };
+  };
+
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
       <div className="absolute inset-0 z-0">
@@ -314,7 +338,7 @@ export default function Survey() {
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
         <div
           ref={cardRef}
-          className="w-full max-w-2xl bg-gray-900/95 backdrop-blur-sm rounded-2xl shadow-2xl p-8 border border-gray-700/50"
+          className="w-full max-w-2xl bg-gray-900/95 backdrop-blur-sm rounded-2xl shadow-2xl p-4 sm:p-8 border border-gray-700/50"
         >
           {step === 0 ? (
             <>
@@ -322,13 +346,13 @@ export default function Survey() {
                 <img 
                   src={tecnoIsoLogo} 
                   alt="Tecnoiso Logo" 
-                  className="h-12 mb-4"
+                  className="h-10 sm:h-12 mb-4"
                 />
-                <h1 className="text-3xl font-bold text-gray-100 text-center">
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-100 text-center">
                   Pesquisa de Satisfação
                 </h1>
               </div>
-              <p className="text-gray-300 mb-8 text-center">
+              <p className="text-gray-300 mb-8 text-center text-sm sm:text-base">
                 Por favor, preencha seus dados para começar
               </p>
 
@@ -396,9 +420,9 @@ export default function Survey() {
                   <img 
                     src={tecnoIsoLogo} 
                     alt="Tecnoiso Logo" 
-                    className="h-10 mb-2"
+                    className="h-8 sm:h-10 mb-2"
                   />
-                  <h2 className="text-xl font-bold text-gray-100">
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-100">
                     Pergunta {questionStep + 1} de {surveyQuestions.length}
                   </h2>
                 </div>
@@ -406,12 +430,12 @@ export default function Survey() {
               </div>
 
               <div className="space-y-6 mb-8">
-                <div className="p-6 rounded-xl bg-gray-800/70 border border-gray-700/50 space-y-4">
+                <div className="p-4 sm:p-6 rounded-xl bg-gray-800/70 border border-gray-700/50 space-y-4">
                   <div>
-                    <h3 className="font-semibold text-gray-100 mb-2 text-lg">
+                    <h3 className="font-semibold text-gray-100 mb-2 text-base sm:text-lg">
                       {currentQuestion.text}
                     </h3>
-                    <p className="text-sm text-gray-300">
+                    <p className="text-xs sm:text-sm text-gray-300">
                       💬 {currentQuestion.description}
                     </p>
                   </div>
@@ -423,33 +447,41 @@ export default function Survey() {
                     }
                   >
                     <div className="space-y-3">
-                      {currentQuestion.options.map((option) => (
-                        <div
-                          key={option.value}
-                          className="flex items-start space-x-3 p-3 rounded-lg hover:bg-gray-700/50 transition-colors border border-gray-700/30"
-                        >
-                          <RadioGroupItem
-                            value={option.value.toString()}
-                            id={`q${currentQuestion.id}-${option.value}`}
-                          />
-                          <Label
-                            htmlFor={`q${currentQuestion.id}-${option.value}`}
-                            className="flex-1 cursor-pointer text-gray-200"
+                      {currentQuestion.options.map((option) => {
+                        const badge = getRatingBadge(option.value);
+                        return (
+                          <div
+                            key={option.value}
+                            className="flex items-start space-x-3 p-3 rounded-lg hover:bg-gray-700/50 transition-colors border border-gray-700/30"
                           >
-                            <div className="font-medium">{option.label}</div>
-                            <div className="text-sm text-gray-400">
-                              {option.description}
-                            </div>
-                          </Label>
-                        </div>
-                      ))}
+                            <RadioGroupItem
+                              value={option.value.toString()}
+                              id={`q${currentQuestion.id}-${option.value}`}
+                            />
+                            <Label
+                              htmlFor={`q${currentQuestion.id}-${option.value}`}
+                              className="flex-1 cursor-pointer text-gray-200"
+                            >
+                              <div className="flex items-center gap-2 mb-1">
+                                <span className="font-medium text-sm sm:text-base">{option.label}</span>
+                                <span className={`text-xs px-2 py-0.5 rounded ${badge.color} text-white`}>
+                                  {badge.icon} {badge.text}
+                                </span>
+                              </div>
+                              <div className="text-xs sm:text-sm text-gray-400">
+                                {option.description}
+                              </div>
+                            </Label>
+                          </div>
+                        );
+                      })}
                     </div>
                   </RadioGroup>
 
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
-                      <Label htmlFor={`comment-${currentQuestion.id}`} className="text-red-300 font-semibold">
-                        Comentário obrigatório * {ratings[currentQuestion.id] === 1 ? "(Ponto Crítico - 3 dias)" : "(Revisar - 15 dias)"}
+                      <Label htmlFor={`comment-${currentQuestion.id}`} className="text-red-300 font-semibold text-sm">
+                        Comentário obrigatório * {ratings[currentQuestion.id] <= 2 ? "(🚨 Crítico - 3 dias)" : "(⚠️ Tratativa - 15 dias)"}
                       </Label>
                       <Textarea
                         id={`comment-${currentQuestion.id}`}
@@ -457,7 +489,7 @@ export default function Survey() {
                         onChange={(e) => handleComment(currentQuestion.id, e.target.value)}
                         placeholder="Por favor, explique sua avaliação..."
                         rows={3}
-                        className="resize-none border-red-300/50 focus:border-red-300"
+                        className="resize-none border-red-300/50 focus:border-red-300 bg-gray-800 text-gray-100"
                         required
                       />
                     </div>
@@ -466,12 +498,12 @@ export default function Survey() {
               </div>
 
               {questionStep === surveyQuestions.length - 1 && (
-                <div className="p-6 rounded-xl bg-gray-800/70 border border-gray-700/50 space-y-4 mb-6">
+                <div className="p-4 sm:p-6 rounded-xl bg-gray-800/70 border border-gray-700/50 space-y-4 mb-6">
                   <div>
-                    <Label htmlFor="general-feedback" className="text-gray-200 font-semibold">
+                    <Label htmlFor="general-feedback" className="text-gray-200 font-semibold text-sm sm:text-base">
                       Deixe suas críticas, sugestões ou elogios
                     </Label>
-                    <p className="text-sm text-gray-300 mb-2">
+                    <p className="text-xs sm:text-sm text-gray-300 mb-2">
                       💬 Espaço livre para registrar comentários sobre qualquer etapa do atendimento, sugestões de melhoria ou agradecimentos à equipe.
                     </p>
                     <Textarea
