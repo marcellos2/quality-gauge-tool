@@ -312,9 +312,9 @@ export default function Survey() {
 
   // Função para obter a cor e o texto do badge baseado na nota
   const getRatingBadge = (rating: number) => {
-    if (rating >= 4) return { color: "bg-green-500", text: "Elogio", icon: "🎉" };
-    if (rating === 3) return { color: "bg-yellow-500", text: "Tratativa - 15 dias", icon: "⚠️" };
-    return { color: "bg-red-500", text: "Crítico - 3 dias", icon: "🚨" };
+    if (rating >= 4) return { color: "b", text: "", icon: "" };
+    if (rating === 3) return { color: "b", text: "", icon: "" };
+    return { color: "", text: " ", icon: "" };
   };
 
   return (
@@ -481,7 +481,7 @@ export default function Survey() {
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
                       <Label htmlFor={`comment-${currentQuestion.id}`} className="text-red-300 font-semibold text-sm">
-                        Comentário obrigatório * {ratings[currentQuestion.id] <= 2 ? "(🚨 Crítico - 3 dias)" : "(⚠️ Tratativa - 15 dias)"}
+                        Comentário obrigatório * {ratings[currentQuestion.id] <= 2 ? "" : ""}
                       </Label>
                       <Textarea
                         id={`comment-${currentQuestion.id}`}
