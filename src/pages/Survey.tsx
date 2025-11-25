@@ -1,10 +1,12 @@
+// Survey.tsx COMPLETO com Lottie (.lottie) usando DotLottieReact
+// Basta substituir os links das animações se quiser mudar os emojis animados
+
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
@@ -15,7 +17,8 @@ const surveyQuestions = [
   {
     id: 1,
     text: "Área Comercial - Como você avalia o retorno de e-mails, a agilidade nas respostas e o suporte telefônico da nossa equipe comercial?",
-    description: "Considere fatores como clareza das informações, tempo de resposta e disponibilidade da equipe.",
+    description:
+      "Considere fatores como clareza das informações, tempo de resposta e disponibilidade da equipe.",
     type: "level" as const,
     options: [
       { value: 5, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
@@ -41,7 +44,8 @@ const surveyQuestions = [
   {
     id: 3,
     text: "Centro de Operações e Logística - Como você avalia a agilidade nas informações e a eficiência na entrega ou retirada de equipamentos?",
-    description: "Considere prazos, comunicação sobre status e cuidado com os equipamentos.",
+    description:
+      "Considere prazos, comunicação sobre status e cuidado com os equipamentos.",
     type: "level" as const,
     options: [
       { value: 5, label: "Ótimo", description: "Processos rápidos e organizados" },
@@ -54,7 +58,8 @@ const surveyQuestions = [
   {
     id: 4,
     text: "Manutenção - Como você avalia a qualidade do serviço de manutenção e a limpeza dos equipamentos após o reparo?",
-    description: "Leve em conta a qualidade técnica, o estado de conservação e o cuidado na devolução.",
+    description:
+      "Leve em conta a qualidade técnica, o estado de conservação e o cuidado na devolução.",
     type: "level" as const,
     options: [
       { value: 5, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
@@ -67,7 +72,8 @@ const surveyQuestions = [
   {
     id: 5,
     text: "Calibração e Limpeza - Como você classifica o serviço de calibração e limpeza dos equipamentos?",
-    description: "Avalie precisão, qualidade técnica e aparência final dos equipamentos calibrados.",
+    description:
+      "Avalie precisão, qualidade técnica e aparência final dos equipamentos calibrados.",
     type: "level" as const,
     options: [
       { value: 5, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
@@ -80,7 +86,8 @@ const surveyQuestions = [
   {
     id: 6,
     text: "Certificados - Como você avalia o prazo de entrega dos certificados após a calibração?",
-    description: "Considere o cumprimento dos prazos informados e a clareza na comunicação sobre o status dos certificados.",
+    description:
+      "Considere o cumprimento dos prazos informados e a clareza na comunicação sobre o status dos certificados.",
     type: "level" as const,
     options: [
       { value: 5, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
@@ -93,7 +100,8 @@ const surveyQuestions = [
   {
     id: 7,
     text: "Satisfação Geral - Você recomendaria a Tecnoiso para outras empresas ou parceiros comerciais?",
-    description: "Sua resposta nos ajuda a medir o nível de satisfação geral com nossos serviços.",
+    description:
+      "Sua resposta nos ajuda a medir o nível de satisfação geral com nossos serviços.",
     type: "binary" as const,
     options: [
       { value: 5, label: "Sim", description: "Recomendo plenamente a Tecnoiso" },
@@ -106,14 +114,11 @@ export default function Survey() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [questionStep, setQuestionStep] = useState(0);
-  const [clientInfo, setClientInfo] = useState({
-    name: "",
-    email: "",
-    company: "",
-  });
+  const [clientInfo, setClientInfo] = useState({ name: "", email: "", company: "" });
   const [ratings, setRatings] = useState<Record<number, number>>({});
   const [comments, setComments] = useState<Record<number, string>>({});
   const [generalFeedback, setGeneralFeedback] = useState("");
+  const [hoveredRating, setHoveredRating] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -143,13 +148,11 @@ export default function Survey() {
     setComments({ ...comments, [questionId]: comment });
   };
 
-  // Comentário obrigatório para Regular (3), Ruim (2) ou Péssimo (1)
   const isCommentRequired = (questionId: number) => {
     const rating = ratings[questionId];
     return rating !== undefined && rating <= 3;
   };
 
-  // Calcular nota geral corretamente (média de 1 a 5)
   const calculateOverallScore = () => {
     const ratingValues = Object.values(ratings);
     if (ratingValues.length === 0) return 0;
@@ -157,23 +160,19 @@ export default function Survey() {
     return sum / ratingValues.length;
   };
 
-  // Categorizar avaliação
   const categorizeRating = (rating: number): 'elogio' | 'tratativa' | 'critico' => {
-    if (rating >= 4) return 'elogio';      // Ótimo (5) e Bom (4)
-    if (rating === 3) return 'tratativa';  // Regular (3)
-    return 'critico';                      // Ruim (2) e Péssimo (1)
+    if (rating >= 4) return 'elogio';
+    if (rating === 3) return 'tratativa';
+    return 'critico';
   };
 
-  // Determinar prazo de resolução
   const getResolutionDeadline = (rating: number): string | null => {
     if (rating <= 2) {
-      // Crítico (Ruim ou Péssimo): 3 dias
       return new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
     } else if (rating === 3) {
-      // Tratativa (Regular): 15 dias
       return new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
     }
-    return null; // Elogios não precisam de resolução
+    return null;
   };
 
   const canSubmit = () => {
@@ -193,91 +192,86 @@ export default function Survey() {
     return true;
   };
 
-  const handleSubmit = async () => {
-    console.log("=== INICIANDO SUBMIT DA PESQUISA ===");
-    
-    if (!canSubmit()) {
-      toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
-      return;
-    }
+// ... (código anterior permanece igual)
 
-    setIsSubmitting(true);
-    
-    try {
-      // Calcular nota geral corretamente
-      const overallScore = calculateOverallScore();
-      
-      // Verificar se há itens críticos (notas 1 ou 2)
-      const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
-      
-      // Determinar status inicial
-      const initialStatus = hasCriticalIssues ? "pending" : "resolved";
+const handleSubmit = async () => {
+  if (!canSubmit()) {
+    toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
+    return;
+  }
 
-      const { data: surveyResponse, error: surveyError } = await supabase
-        .from("survey_responses")
-        .insert({
-          client_name: clientInfo.name,
-          client_email: clientInfo.email,
+  setIsSubmitting(true);
+  
+  try {
+    const overallScore = calculateOverallScore();
+    const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
+    const initialStatus = hasCriticalIssues ? "pending" : "resolved";
+
+    const { data: surveyResponse, error: surveyError } = await supabase
+      .from("survey_responses")
+      .insert({
+        client_name: clientInfo.name,
+        client_email: clientInfo.email,
+        company: clientInfo.company,
+        general_feedback: generalFeedback || null,
+        overall_score: overallScore,
+        has_critical_issues: hasCriticalIssues,
+        status: initialStatus,
+      })
+      .select()
+      .single();
+
+    if (surveyError) throw surveyError;
+
+    const items = surveyQuestions.map((question) => {
+      const rating = ratings[question.id];
+      const category = categorizeRating(rating);
+      const isCritical = category === 'critico';
+      
+      return {
+        survey_response_id: surveyResponse.id,
+        question_text: question.text,
+        rating: rating,
+        comment: comments[question.id] || null,
+        is_critical: isCritical,
+        is_comment_required: isCommentRequired(question.id),
+        resolution_deadline: getResolutionDeadline(rating),
+        resolved_at: !isCritical ? new Date().toISOString() : null, // Auto-resolve non-critical items
+      };
+    });
+
+    const { error: itemsError } = await supabase
+      .from("survey_items")
+      .insert(items);
+
+    if (itemsError) throw itemsError;
+
+    const criticalCount = items.filter(i => i.is_critical).length;
+    const treatmentCount = items.filter(i => !i.is_critical && i.resolution_deadline).length;
+
+    if (hasCriticalIssues || treatmentCount > 0) {
+      await supabase.functions.invoke("send-survey-notification", {
+        body: {
+          surveyId: surveyResponse.id,
+          clientName: clientInfo.name,
+          clientEmail: clientInfo.email,
           company: clientInfo.company,
-          general_feedback: generalFeedback || null,
-          overall_score: overallScore,
-          has_critical_issues: hasCriticalIssues,
-          status: initialStatus,
-        })
-        .select()
-        .single();
-
-      if (surveyError) throw surveyError;
-
-      const items = surveyQuestions.map((question) => {
-        const rating = ratings[question.id];
-        const category = categorizeRating(rating);
-        const isCritical = category === 'critico';
-        
-        return {
-          survey_response_id: surveyResponse.id,
-          question_text: question.text,
-          rating: rating,
-          comment: comments[question.id] || null,
-          is_critical: isCritical,
-          is_comment_required: isCommentRequired(question.id),
-          resolution_deadline: getResolutionDeadline(rating),
-        };
+          criticalCount,
+          treatmentCount,
+          overallScore: overallScore.toFixed(2),
+        },
       });
-
-      const { error: itemsError } = await supabase
-        .from("survey_items")
-        .insert(items);
-
-      if (itemsError) throw itemsError;
-
-      // Enviar notificação apenas se houver problemas
-      const criticalCount = items.filter(i => i.is_critical).length;
-      const treatmentCount = items.filter(i => !i.is_critical && i.resolution_deadline).length;
-
-      if (hasCriticalIssues || treatmentCount > 0) {
-        await supabase.functions.invoke("send-survey-notification", {
-          body: {
-            surveyId: surveyResponse.id,
-            clientName: clientInfo.name,
-            clientEmail: clientInfo.email,
-            company: clientInfo.company,
-            criticalCount,
-            treatmentCount,
-            overallScore: overallScore.toFixed(2),
-          },
-        });
-      }
-
-      toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
-      navigate("/thank-you");
-    } catch (error) {
-      console.error("ERRO AO SUBMETER PESQUISA:", error);
-      toast.error("Erro ao enviar pesquisa. Por favor, tente novamente.");
-    } finally {
-      setIsSubmitting(false);
     }
-  };
+
+    toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
+    navigate("/thank-you");
+  } catch (error) {
+    console.error("ERRO AO SUBMETER PESQUISA:", error);
+    toast.error("Erro ao enviar pesquisa. Por favor, tente novamente.");
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   const currentQuestion = surveyQuestions[questionStep];
   
@@ -308,13 +302,6 @@ export default function Survey() {
     if (questionStep > 0) {
       setQuestionStep(questionStep - 1);
     }
-  };
-
-  // Função para obter a cor e o texto do badge baseado na nota
-  const getRatingBadge = (rating: number) => {
-    if (rating >= 4) return { color: "b", text: "", icon: "" };
-    if (rating === 3) return { color: "b", text: "", icon: "" };
-    return { color: "", text: " ", icon: "" };
   };
 
   return (
@@ -440,48 +427,131 @@ export default function Survey() {
                     </p>
                   </div>
 
-                  <RadioGroup
-                    value={ratings[currentQuestion.id]?.toString()}
-                    onValueChange={(value) =>
-                      handleRating(currentQuestion.id, parseInt(value))
-                    }
-                  >
-                    <div className="space-y-3">
+                  {/* Sistema de Avaliação com Emojis em Onda */}
+                  <div className="py-6">
+                    <div className="flex justify-center gap-3 sm:gap-6 mb-8">
                       {currentQuestion.options.map((option) => {
-                        const badge = getRatingBadge(option.value);
+                        const isSelected = ratings[currentQuestion.id] === option.value;
+                        const isHovered = hoveredRating === option.value;
+                        const shouldAnimate = hoveredRating !== null && Math.abs(option.value - hoveredRating) <= 1;
+                        
+                        const emojiMap: Record<number, string> = {
+                          5: "😍",
+                          4: "😊", 
+                          3: "😐",
+                          2: "😟",
+                          1: "😡"
+                        };
+
+                        const colorMap: Record<number, string> = {
+                          5: "from-green-600 to-green-700",
+                          4: "from-green-500 to-green-600",
+                          3: "from-yellow-500 to-yellow-600",
+                          2: "from-orange-500 to-orange-600",
+                          1: "from-red-600 to-red-700"
+                        };
+                        
                         return (
-                          <div
+                          <button
                             key={option.value}
-                            className="flex items-start space-x-3 p-3 rounded-lg hover:bg-gray-700/50 transition-colors border border-gray-700/30"
+                            type="button"
+                            onClick={() => handleRating(currentQuestion.id, option.value)}
+                            onMouseEnter={() => setHoveredRating(option.value)}
+                            onMouseLeave={() => setHoveredRating(null)}
+                            className="relative group"
                           >
-                            <RadioGroupItem
-                              value={option.value.toString()}
-                              id={`q${currentQuestion.id}-${option.value}`}
-                            />
-                            <Label
-                              htmlFor={`q${currentQuestion.id}-${option.value}`}
-                              className="flex-1 cursor-pointer text-gray-200"
+                            <div
+                              className={`
+                                w-14 h-14 sm:w-20 sm:h-20 flex items-center justify-center text-4xl sm:text-5xl
+                                transition-all duration-300 ease-out
+                                ${isSelected ? 'scale-125 animate-bounce' : ''}
+                                ${shouldAnimate ? 'animate-wave' : ''}
+                                ${isHovered ? 'scale-110' : 'scale-100'}
+                              `}
+                              style={{
+                                animationDelay: `${Math.abs(option.value - (hoveredRating || 0)) * 0.1}s`
+                              }}
                             >
-                              <div className="flex items-center gap-2 mb-1">
-                                <span className="font-medium text-sm sm:text-base">{option.label}</span>
-                                <span className={`text-xs px-2 py-0.5 rounded ${badge.color} text-white`}>
-                                  {badge.icon} {badge.text}
-                                </span>
+                              {emojiMap[option.value]}
+                            </div>
+
+                            {isSelected && (
+                              <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-30 blur-xl rounded-full animate-pulse`} />
+                            )}
+
+                            <p className={`
+                              text-xs sm:text-sm font-medium mt-2 text-center transition-all duration-300
+                              ${isSelected || isHovered ? 'text-white scale-105' : 'text-gray-500'}
+                            `}>
+                              {option.label}
+                            </p>
+
+                            {isSelected && (
+                              <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2">
+                                <div className="w-2 h-2 rounded-full bg-white animate-ping" />
                               </div>
-                              <div className="text-xs sm:text-sm text-gray-400">
-                                {option.description}
-                              </div>
-                            </Label>
-                          </div>
+                            )}
+                          </button>
                         );
                       })}
                     </div>
-                  </RadioGroup>
+
+                    <div className="relative h-3 bg-gray-700 rounded-full overflow-hidden mb-6">
+                      <div 
+                        className="h-full transition-all duration-500 ease-out rounded-full"
+                        style={{
+                          width: `${((hoveredRating || ratings[currentQuestion.id] || 0) / 5) * 100}%`,
+                          background: (hoveredRating || ratings[currentQuestion.id] || 0) >= 4
+                            ? 'linear-gradient(90deg, #22c55e, #16a34a)'
+                            : (hoveredRating || ratings[currentQuestion.id] || 0) === 3
+                            ? 'linear-gradient(90deg, #eab308, #ca8a04)'
+                            : (hoveredRating || ratings[currentQuestion.id] || 0) >= 2
+                            ? 'linear-gradient(90deg, #f97316, #ea580c)'
+                            : 'linear-gradient(90deg, #ef4444, #dc2626)'
+                        }}
+                      />
+                    </div>
+
+                    {(hoveredRating || ratings[currentQuestion.id]) && (
+                      <div className={`
+                        p-4 rounded-lg border-2 border-white/20 transition-all duration-300
+                        ${(hoveredRating || ratings[currentQuestion.id] || 0) >= 4
+                          ? 'bg-gradient-to-r from-green-600/20 to-green-700/20'
+                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 3
+                          ? 'bg-gradient-to-r from-yellow-500/20 to-yellow-600/20'
+                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 2
+                          ? 'bg-gradient-to-r from-orange-500/20 to-orange-600/20'
+                          : 'bg-gradient-to-r from-red-600/20 to-red-700/20'
+                        }
+                      `}>
+                        <p className="text-white text-center font-medium text-sm sm:text-base">
+                          {currentQuestion.options.find(
+                            opt => opt.value === (hoveredRating || ratings[currentQuestion.id])
+                          )?.description}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <style>{`
+                    @keyframes wave {
+                      0%, 100% {
+                        transform: translateY(0) scale(1);
+                      }
+                      50% {
+                        transform: translateY(-12px) scale(1.15);
+                      }
+                    }
+
+                    .animate-wave {
+                      animation: wave 0.6s ease-in-out;
+                    }
+                  `}</style>
 
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
                       <Label htmlFor={`comment-${currentQuestion.id}`} className="text-red-300 font-semibold text-sm">
-                        Comentário obrigatório * {ratings[currentQuestion.id] <= 2 ? "" : ""}
+                        Comentário obrigatório *
                       </Label>
                       <Textarea
                         id={`comment-${currentQuestion.id}`}

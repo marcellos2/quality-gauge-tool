@@ -71,6 +71,17 @@ export default function Dashboard() {
           fetchAllSurveyItems();
         }
       )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'survey_items'
+        },
+        () => {
+          fetchAllSurveyItems();
+        }
+      )
       .subscribe();
 
     return () => {
@@ -155,10 +166,12 @@ export default function Dashboard() {
         : item
     ));
 
-    // Verificar se todos os itens críticos foram resolvidos
-    const allCriticalResolved = updatedItems
-      .filter(item => item.is_critical)
-      .every(item => item.resolved_at !== null);
+    // Verificar se todos os itens críticos foram resolvidos para atualizar status da pesquisa
+    const surveyCriticalItems = allSurveyItems.filter(item => 
+      item.survey_response_id === selectedSurvey?.id && item.is_critical
+    );
+    
+    const allCriticalResolved = surveyCriticalItems.every(item => item.resolved_at !== null);
 
     // Se todos os críticos foram resolvidos, atualizar status para "resolved"
     if (allCriticalResolved && selectedSurvey) {
@@ -194,9 +207,38 @@ export default function Dashboard() {
     navigate("/auth");
   };
 
+  // Agrupar surveys por cliente para mostrar na aba "Resolvidas"
+  const getGroupedSurveys = () => {
+    const grouped: Record<string, SurveyResponse & { items: SurveyItem[] }> = {};
+    
+    surveys.forEach(survey => {
+      const key = `${survey.client_name}-${survey.company}`;
+      if (!grouped[key]) {
+        grouped[key] = {
+          ...survey,
+          items: allSurveyItems.filter(item => item.survey_response_id === survey.id)
+        };
+      } else {
+        // Se já existe, adiciona os itens
+        const existingItems = grouped[key].items;
+        const newItems = allSurveyItems.filter(item => item.survey_response_id === survey.id);
+        grouped[key].items = [...existingItems, ...newItems];
+      }
+    });
+    
+    return Object.values(grouped);
+  };
+
   const getCriticalSurveys = () => surveys.filter(s => s.has_critical_issues);
   const getPendingSurveys = () => surveys.filter(s => s.status === "pending");
-  const getResolvedSurveys = () => surveys.filter(s => s.status === "resolved");
+  
+  // Para resolvidas, vamos considerar pesquisas que têm todos os itens críticos resolvidos
+  const getResolvedSurveys = () => {
+    const grouped = getGroupedSurveys();
+    return grouped.filter(group => 
+      group.items.filter(item => item.is_critical).every(item => item.resolved_at !== null)
+    );
+  };
 
   // ========== CÁLCULOS REAIS DOS GRÁFICOS ==========
   
@@ -615,8 +657,8 @@ export default function Dashboard() {
 
                     <TabsContent value="resolved" className="space-y-4">
                       {getResolvedSurveys().length > 0 ? (
-                        getResolvedSurveys().map((survey) => (
-                          <SurveyCard key={survey.id} survey={survey} onView={handleViewSurvey} />
+                        getResolvedSurveys().map((group) => (
+                          <ResolvedSurveyCard key={`${group.client_name}-${group.company}`} group={group} onView={handleViewSurvey} />
                         ))
                       ) : (
                         <Card className="p-8 text-center">
@@ -950,7 +992,7 @@ function SurveyCard({ survey, onView }: { survey: SurveyResponse; onView: (surve
 
           <div className="flex items-center gap-4 mt-2">
             <div className="flex items-center gap-2">
-              <div className="w-full bg-gray-200 rounded-full h-2 w-32">
+              <div className="bg-gray-200 rounded-full h-2 w-32">
                 <div 
                   className="bg-gradient-to-r from-red-500 to-green-500 h-2 rounded-full transition-all"
                   style={{ width: `${(survey.overall_score / 5) * 100}%` }}
@@ -960,6 +1002,71 @@ function SurveyCard({ survey, onView }: { survey: SurveyResponse; onView: (surve
                 {survey.overall_score?.toFixed(1) || "0.0"}/5.0
               </span>
             </div>
+          </div>
+        </div>
+
+        <Button variant="outline" className="ml-4">
+          Ver Detalhes →
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function ResolvedSurveyCard({ group, onView }: { group: SurveyResponse & { items: SurveyItem[] }; onView: (survey: SurveyResponse) => void }) {
+  const resolvedItems = group.items.filter(item => item.resolved_at);
+  const totalItems = group.items.length;
+  
+  return (
+    <Card className="p-6 hover:shadow-lg transition-all cursor-pointer" onClick={() => onView(group)}>
+      <div className="flex justify-between items-start">
+        <div className="space-y-2 flex-1">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h3 className="text-lg font-semibold">{group.client_name}</h3>
+            <Badge variant="outline" className="bg-green-100 text-green-800 border-green-300">
+              ✓ Resolvido
+            </Badge>
+            <Badge variant="secondary" className="bg-blue-100 text-blue-800">
+              {resolvedItems.length}/{totalItems} itens resolvidos
+            </Badge>
+          </div>
+
+          <div className="text-sm text-gray-600 space-y-1">
+            <p>🏢 Empresa: <span className="font-medium">{group.company}</span></p>
+            <p>📧 E-mail: <span className="font-medium">{group.client_email}</span></p>
+            <p>📅 Data: <span className="font-medium">{new Date(group.created_at).toLocaleDateString('pt-BR')}</span></p>
+          </div>
+
+          <div className="flex items-center gap-4 mt-2">
+            <div className="flex items-center gap-2">
+              <div className="w-full bg-gray-200 rounded-full h-2 w-32">
+                <div 
+                  className="bg-gradient-to-r from-red-500 to-green-500 h-2 rounded-full transition-all"
+                  style={{ width: `${(group.overall_score / 5) * 100}%` }}
+                />
+              </div>
+              <span className="text-sm font-semibold">
+                {group.overall_score?.toFixed(1) || "0.0"}/5.0
+              </span>
+            </div>
+          </div>
+
+          {/* Mostrar itens resolvidos */}
+          <div className="mt-3 space-y-2">
+            <p className="text-xs font-medium text-gray-500">Itens resolvidos:</p>
+            {resolvedItems.slice(0, 3).map((item, index) => (
+              <div key={item.id} className="flex items-center gap-2 text-xs">
+                <CheckCircle2 className="h-3 w-3 text-green-500" />
+                <span className="text-gray-600 truncate">
+                  {item.question_text}
+                </span>
+              </div>
+            ))}
+            {resolvedItems.length > 3 && (
+              <p className="text-xs text-gray-500">
+                +{resolvedItems.length - 3} mais...
+              </p>
+            )}
           </div>
         </div>
 
