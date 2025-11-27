@@ -12,6 +12,11 @@ import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 import gsap from "gsap";
 import tecnoIsoLogo from "@/assets/tecnoiso-logo.png";
+import apaixonadoGif from "@/assets/apaixonado.gif";
+import entediadoGif from "@/assets/entediado.gif";
+import felizGif from "@/assets/feliz.gif";
+import nervosoGif from "@/assets/nervoso.gif";
+import tristeGif from "@/assets/triste.gif";
 
 const surveyQuestions = [
   {
@@ -433,12 +438,12 @@ export default function Survey() {
                         const isHovered = hoveredRating === option.value;
                         const shouldAnimate = hoveredRating !== null && Math.abs(option.value - hoveredRating) <= 1;
                         
-                        const emojiMap: Record<number, string> = {
-                          5: "😍",
-                          4: "😊", 
-                          3: "😐",
-                          2: "😟",
-                          1: "😡"
+                        const gifMap: Record<number, string> = {
+                          5: apaixonadoGif,
+                          4: felizGif, 
+                          3: entediadoGif,
+                          2: tristeGif,
+                          1: nervosoGif
                         };
 
                         const colorMap: Record<number, string> = {
@@ -460,17 +465,29 @@ export default function Survey() {
                           >
                             <div
                               className={`
-                                w-14 h-14 sm:w-20 sm:h-20 flex items-center justify-center text-4xl sm:text-5xl
+                                w-12 h-12 sm:w-16 sm:h-16 flex items-center justify-center
+                                rounded-full overflow-hidden
                                 transition-all duration-300 ease-out
                                 ${isSelected ? 'scale-125 animate-bounce' : ''}
                                 ${shouldAnimate ? 'animate-wave' : ''}
                                 ${isHovered ? 'scale-110' : 'scale-100'}
                               `}
                               style={{
-                                animationDelay: `${Math.abs(option.value - (hoveredRating || 0)) * 0.1}s`
+                                animationDelay: `${Math.abs(option.value - (hoveredRating || 0)) * 0.1}s`,
+                                background: 'transparent'
                               }}
                             >
-                              {emojiMap[option.value]}
+                              <img 
+                                src={`${gifMap[option.value]}${(isHovered || isSelected) ? '' : '?t=' + Date.now()}`}
+                                key={`${option.value}-${isHovered || isSelected ? 'animated' : 'static'}`}
+                                alt={option.label}
+                                className="w-full h-full object-cover pointer-events-none"
+                                style={{
+                                  mixBlendMode: 'multiply',
+                                  filter: 'contrast(1.15) brightness(1.1)',
+                                  transform: 'scale(1.05)'
+                                }}
+                              />
                             </div>
 
                             {isSelected && (
