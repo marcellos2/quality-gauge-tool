@@ -1,5 +1,5 @@
-// Survey.tsx COMPLETO com Lottie (.lottie) usando DotLottieReact
-// Basta substituir os links das animações se quiser mudar os emojis animados
+// Survey.tsx COMPLETO ATUALIZADO
+// Comentário obrigatório apenas para avaliações Ruim (2) ou Péssimo (1)
 
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
@@ -150,7 +150,7 @@ export default function Survey() {
 
   const isCommentRequired = (questionId: number) => {
     const rating = ratings[questionId];
-    return rating !== undefined && rating <= 3;
+    return rating !== undefined && rating <= 2;
   };
 
   const calculateOverallScore = () => {
@@ -192,86 +192,84 @@ export default function Survey() {
     return true;
   };
 
-// ... (código anterior permanece igual)
-
-const handleSubmit = async () => {
-  if (!canSubmit()) {
-    toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
-    return;
-  }
-
-  setIsSubmitting(true);
-  
-  try {
-    const overallScore = calculateOverallScore();
-    const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
-    const initialStatus = hasCriticalIssues ? "pending" : "resolved";
-
-    const { data: surveyResponse, error: surveyError } = await supabase
-      .from("survey_responses")
-      .insert({
-        client_name: clientInfo.name,
-        client_email: clientInfo.email,
-        company: clientInfo.company,
-        general_feedback: generalFeedback || null,
-        overall_score: overallScore,
-        has_critical_issues: hasCriticalIssues,
-        status: initialStatus,
-      })
-      .select()
-      .single();
-
-    if (surveyError) throw surveyError;
-
-    const items = surveyQuestions.map((question) => {
-      const rating = ratings[question.id];
-      const category = categorizeRating(rating);
-      const isCritical = category === 'critico';
-      
-      return {
-        survey_response_id: surveyResponse.id,
-        question_text: question.text,
-        rating: rating,
-        comment: comments[question.id] || null,
-        is_critical: isCritical,
-        is_comment_required: isCommentRequired(question.id),
-        resolution_deadline: getResolutionDeadline(rating),
-        resolved_at: !isCritical ? new Date().toISOString() : null, // Auto-resolve non-critical items
-      };
-    });
-
-    const { error: itemsError } = await supabase
-      .from("survey_items")
-      .insert(items);
-
-    if (itemsError) throw itemsError;
-
-    const criticalCount = items.filter(i => i.is_critical).length;
-    const treatmentCount = items.filter(i => !i.is_critical && i.resolution_deadline).length;
-
-    if (hasCriticalIssues || treatmentCount > 0) {
-      await supabase.functions.invoke("send-survey-notification", {
-        body: {
-          surveyId: surveyResponse.id,
-          clientName: clientInfo.name,
-          clientEmail: clientInfo.email,
-          company: clientInfo.company,
-          criticalCount,
-          treatmentCount,
-          overallScore: overallScore.toFixed(2),
-        },
-      });
+  const handleSubmit = async () => {
+    if (!canSubmit()) {
+      toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
+      return;
     }
 
-    toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
-    navigate("/thank-you");
-  } catch (error) {
-    console.error("ERRO AO SUBMETER PESQUISA:", error);
-    toast.error("Erro ao enviar pesquisa. Por favor, tente novamente.");
-  } finally {
-    setIsSubmitting(false);
-  }
-};
+    setIsSubmitting(true);
+    
+    try {
+      const overallScore = calculateOverallScore();
+      const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
+      const initialStatus = hasCriticalIssues ? "pending" : "resolved";
+
+      const { data: surveyResponse, error: surveyError } = await supabase
+        .from("survey_responses")
+        .insert({
+          client_name: clientInfo.name,
+          client_email: clientInfo.email,
+          company: clientInfo.company,
+          general_feedback: generalFeedback || null,
+          overall_score: overallScore,
+          has_critical_issues: hasCriticalIssues,
+          status: initialStatus,
+        })
+        .select()
+        .single();
+
+      if (surveyError) throw surveyError;
+
+      const items = surveyQuestions.map((question) => {
+        const rating = ratings[question.id];
+        const category = categorizeRating(rating);
+        const isCritical = category === 'critico';
+        
+        return {
+          survey_response_id: surveyResponse.id,
+          question_text: question.text,
+          rating: rating,
+          comment: comments[question.id] || null,
+          is_critical: isCritical,
+          is_comment_required: isCommentRequired(question.id),
+          resolution_deadline: getResolutionDeadline(rating),
+          resolved_at: !isCritical ? new Date().toISOString() : null,
+        };
+      });
+
+      const { error: itemsError } = await supabase
+        .from("survey_items")
+        .insert(items);
+
+      if (itemsError) throw itemsError;
+
+      const criticalCount = items.filter(i => i.is_critical).length;
+      const treatmentCount = items.filter(i => !i.is_critical && i.resolution_deadline).length;
+
+      if (hasCriticalIssues || treatmentCount > 0) {
+        await supabase.functions.invoke("send-survey-notification", {
+          body: {
+            surveyId: surveyResponse.id,
+            clientName: clientInfo.name,
+            clientEmail: clientInfo.email,
+            company: clientInfo.company,
+            criticalCount,
+            treatmentCount,
+            overallScore: overallScore.toFixed(2),
+          },
+        });
+      }
+
+      toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
+      navigate("/thank-you");
+    } catch (error) {
+      console.error("ERRO AO SUBMETER PESQUISA:", error);
+      toast.error("Erro ao enviar pesquisa. Por favor, tente novamente.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const currentQuestion = surveyQuestions[questionStep];
   
@@ -551,7 +549,7 @@ const handleSubmit = async () => {
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
                       <Label htmlFor={`comment-${currentQuestion.id}`} className="text-red-300 font-semibold text-sm">
-                        Comentário obrigatório *
+                        Comentário obrigatório (avaliação Ruim ou Péssimo) *
                       </Label>
                       <Textarea
                         id={`comment-${currentQuestion.id}`}
@@ -571,7 +569,7 @@ const handleSubmit = async () => {
                 <div className="p-4 sm:p-6 rounded-xl bg-gray-800/70 border border-gray-700/50 space-y-4 mb-6">
                   <div>
                     <Label htmlFor="general-feedback" className="text-gray-200 font-semibold text-sm sm:text-base">
-                      Deixe suas críticas, sugestões ou elogios
+                      Deixe suas críticas, sugestões ou elogios (opcional)
                     </Label>
                     <p className="text-xs sm:text-sm text-gray-300 mb-2">
                       💬 Espaço livre para registrar comentários sobre qualquer etapa do atendimento, sugestões de melhoria ou agradecimentos à equipe.
