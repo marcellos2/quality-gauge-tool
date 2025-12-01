@@ -1,17 +1,18 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { SmtpClient } from "https://deno.land/x/smtp/mod.ts";
+import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-interface ResolutionEmail {
-  clientEmail: string;
-  clientName: string;
-  questionText: string;
-  resolutionNotes: string;
-}
+const ResolutionEmailSchema = z.object({
+  clientEmail: z.string().email().max(255),
+  clientName: z.string().trim().min(1).max(200),
+  questionText: z.string().trim().min(1).max(500),
+  resolutionNotes: z.string().trim().min(1).max(2000),
+});
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -19,7 +20,20 @@ serve(async (req) => {
   }
 
   try {
-    const { clientEmail, clientName, questionText, resolutionNotes }: ResolutionEmail = await req.json();
+    const requestBody = await req.json();
+    const validationResult = ResolutionEmailSchema.safeParse(requestBody);
+    
+    if (!validationResult.success) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid input', details: validationResult.error.issues }),
+        {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 400,
+        }
+      );
+    }
+
+    const { clientEmail, clientName, questionText, resolutionNotes } = validationResult.data;
 
     console.log('Sending resolution email to:', clientEmail);
 
