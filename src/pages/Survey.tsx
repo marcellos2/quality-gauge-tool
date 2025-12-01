@@ -436,7 +436,8 @@ export default function Survey() {
                       {currentQuestion.options.map((option) => {
                         const isSelected = ratings[currentQuestion.id] === option.value;
                         const isHovered = hoveredRating === option.value;
-                        const shouldAnimate = hoveredRating !== null && Math.abs(option.value - hoveredRating) <= 1;
+                        const shouldAnimate = hoveredRating !== null && Math.abs(option.value - hoveredRating) <= 2;
+                        const distanceFromHovered = hoveredRating ? Math.abs(option.value - hoveredRating) : 0;
                         
                         const gifMap: Record<number, string> = {
                           5: apaixonadoGif,
@@ -461,49 +462,64 @@ export default function Survey() {
                             onClick={() => handleRating(currentQuestion.id, option.value)}
                             onMouseEnter={() => setHoveredRating(option.value)}
                             onMouseLeave={() => setHoveredRating(null)}
-                            className="relative group"
+                            className="relative group focus:outline-none"
                           >
                             <div
                               className={`
-                                w-12 h-12 sm:w-16 sm:h-16 flex items-center justify-center
+                                w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center
                                 rounded-full overflow-hidden
-                                transition-all duration-300 ease-out
-                                ${isSelected ? 'scale-125 animate-bounce' : ''}
-                                ${shouldAnimate ? 'animate-wave' : ''}
-                                ${isHovered ? 'scale-110' : 'scale-100'}
+                                transition-all duration-500 ease-out
+                                ${isSelected ? 'scale-[1.35] shadow-2xl' : ''}
+                                ${shouldAnimate && !isSelected ? 'animate-wave-smooth' : ''}
+                                ${isHovered && !isSelected ? 'scale-125 shadow-xl' : ''}
+                                ${!isHovered && !isSelected ? 'scale-100' : ''}
                               `}
                               style={{
-                                animationDelay: `${Math.abs(option.value - (hoveredRating || 0)) * 0.1}s`,
-                                background: 'transparent'
+                                animationDelay: `${distanceFromHovered * 0.08}s`,
+                                background: 'transparent',
+                                filter: isSelected || isHovered ? 'drop-shadow(0 0 20px rgba(255,255,255,0.5))' : 'none'
                               }}
                             >
                               <img 
-                                src={`${gifMap[option.value]}${(isHovered || isSelected) ? '' : '?t=' + Date.now()}`}
-                                key={`${option.value}-${isHovered || isSelected ? 'animated' : 'static'}`}
+                                src={gifMap[option.value]}
                                 alt={option.label}
-                                className="w-full h-full object-cover pointer-events-none"
+                                className={`
+                                  w-full h-full object-cover pointer-events-none
+                                  transition-all duration-500
+                                  ${isSelected ? 'brightness-110 contrast-110' : 'brightness-100'}
+                                  ${isHovered ? 'brightness-105' : ''}
+                                `}
                                 style={{
-                                  mixBlendMode: 'multiply',
-                                  filter: 'contrast(1.15) brightness(1.1)',
-                                  transform: 'scale(1.05)'
+                                  mixBlendMode: 'normal',
+                                  transform: isSelected ? 'scale(1.1) rotate(5deg)' : isHovered ? 'scale(1.05)' : 'scale(1)'
                                 }}
                               />
                             </div>
 
                             {isSelected && (
-                              <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-30 blur-xl rounded-full animate-pulse`} />
+                              <>
+                                <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-20 blur-2xl rounded-full animate-pulse-slow`} />
+                                <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-10 blur-3xl rounded-full animate-pulse-slow`} style={{ animationDelay: '0.5s' }} />
+                              </>
+                            )}
+
+                            {isHovered && !isSelected && (
+                              <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-10 blur-xl rounded-full animate-pulse-fast`} />
                             )}
 
                             <p className={`
-                              text-xs sm:text-sm font-medium mt-2 text-center transition-all duration-300
-                              ${isSelected || isHovered ? 'text-white scale-105' : 'text-gray-500'}
+                              text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-300
+                              ${isSelected ? 'text-white scale-110 font-bold' : ''}
+                              ${isHovered && !isSelected ? 'text-white scale-105' : ''}
+                              ${!isHovered && !isSelected ? 'text-gray-400' : ''}
                             `}>
                               {option.label}
                             </p>
 
                             {isSelected && (
-                              <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2">
+                              <div className="absolute -bottom-3 left-1/2 transform -translate-x-1/2">
                                 <div className="w-2 h-2 rounded-full bg-white animate-ping" />
+                                <div className="absolute top-0 left-0 w-2 h-2 rounded-full bg-white/50" />
                               </div>
                             )}
                           </button>
@@ -549,17 +565,56 @@ export default function Survey() {
                   </div>
 
                   <style>{`
-                    @keyframes wave {
-                      0%, 100% {
-                        transform: translateY(0) scale(1);
+                    @keyframes wave-smooth {
+                      0% {
+                        transform: translateY(0) scale(1) rotate(0deg);
+                      }
+                      25% {
+                        transform: translateY(-8px) scale(1.12) rotate(3deg);
                       }
                       50% {
-                        transform: translateY(-12px) scale(1.15);
+                        transform: translateY(-14px) scale(1.18) rotate(-2deg);
+                      }
+                      75% {
+                        transform: translateY(-8px) scale(1.12) rotate(2deg);
+                      }
+                      100% {
+                        transform: translateY(0) scale(1) rotate(0deg);
                       }
                     }
 
-                    .animate-wave {
-                      animation: wave 0.6s ease-in-out;
+                    .animate-wave-smooth {
+                      animation: wave-smooth 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+                    }
+
+                    @keyframes pulse-slow {
+                      0%, 100% {
+                        opacity: 0.2;
+                        transform: scale(1);
+                      }
+                      50% {
+                        opacity: 0.4;
+                        transform: scale(1.05);
+                      }
+                    }
+
+                    .animate-pulse-slow {
+                      animation: pulse-slow 2s ease-in-out infinite;
+                    }
+
+                    @keyframes pulse-fast {
+                      0%, 100% {
+                        opacity: 0.1;
+                        transform: scale(1);
+                      }
+                      50% {
+                        opacity: 0.2;
+                        transform: scale(1.1);
+                      }
+                    }
+
+                    .animate-pulse-fast {
+                      animation: pulse-fast 1s ease-in-out infinite;
                     }
                   `}</style>
 
