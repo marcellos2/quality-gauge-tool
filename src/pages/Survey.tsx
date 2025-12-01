@@ -1,27 +1,36 @@
+// Survey.tsx COMPLETO ATUALIZADO
+// Comentário obrigatório apenas para avaliações Ruim (2) ou Péssimo (1)
+
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 import gsap from "gsap";
 import tecnoIsoLogo from "@/assets/tecnoiso-logo.png";
+import apaixonadoGif from "@/assets/apaixonado.gif";
+import entediadoGif from "@/assets/entediado.gif";
+import felizGif from "@/assets/feliz.gif";
+import nervosoGif from "@/assets/nervoso.gif";
+import tristeGif from "@/assets/triste.gif";
 
 const surveyQuestions = [
   {
     id: 1,
     text: "Área Comercial - Como você avalia o retorno de e-mails, a agilidade nas respostas e o suporte telefônico da nossa equipe comercial?",
-    description: "Considere fatores como clareza das informações, tempo de resposta e disponibilidade da equipe.",
+    description:
+      "Considere fatores como clareza das informações, tempo de resposta e disponibilidade da equipe.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
-      { value: 3, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
-      { value: 2, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
-      { value: 1, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
+      { value: 5, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
+      { value: 4, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
+      { value: 3, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
+      { value: 2, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
+      { value: 1, label: "Péssimo", description: "Problemas graves de comunicação e atendimento" },
     ],
   },
   {
@@ -30,64 +39,74 @@ const surveyQuestions = [
     description: "Avalie cordialidade, atenção e disposição para ajudar.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Atendimento cordial e prestativo" },
-      { value: 3, label: "Bom", description: "Atendimento adequado e educado" },
-      { value: 2, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
-      { value: 1, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
+      { value: 5, label: "Ótimo", description: "Atendimento cordial e prestativo" },
+      { value: 4, label: "Bom", description: "Atendimento adequado e educado" },
+      { value: 3, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
+      { value: 2, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
+      { value: 1, label: "Péssimo", description: "Atendimento inadequado e problemas graves" },
     ],
   },
   {
     id: 3,
     text: "Centro de Operações e Logística - Como você avalia a agilidade nas informações e a eficiência na entrega ou retirada de equipamentos?",
-    description: "Considere prazos, comunicação sobre status e cuidado com os equipamentos.",
+    description:
+      "Considere prazos, comunicação sobre status e cuidado com os equipamentos.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Processos rápidos e organizados" },
-      { value: 3, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
-      { value: 2, label: "Regular", description: "Atrasos ou falhas pontuais" },
-      { value: 1, label: "Ruim", description: "Processos lentos ou desorganizados" },
+      { value: 5, label: "Ótimo", description: "Processos rápidos e organizados" },
+      { value: 4, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
+      { value: 3, label: "Regular", description: "Atrasos ou falhas pontuais" },
+      { value: 2, label: "Ruim", description: "Processos lentos ou desorganizados" },
+      { value: 1, label: "Péssimo", description: "Problemas graves de logística" },
     ],
   },
   {
     id: 4,
     text: "Manutenção - Como você avalia a qualidade do serviço de manutenção e a limpeza dos equipamentos após o reparo?",
-    description: "Leve em conta a qualidade técnica, o estado de conservação e o cuidado na devolução.",
+    description:
+      "Leve em conta a qualidade técnica, o estado de conservação e o cuidado na devolução.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
-      { value: 3, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
-      { value: 2, label: "Regular", description: "Pequenos pontos de melhoria" },
-      { value: 1, label: "Ruim", description: "Serviço insatisfatório ou equipamentos devolvidos sujos/danificados" },
+      { value: 5, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
+      { value: 4, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
+      { value: 3, label: "Regular", description: "Pequenos pontos de melhoria" },
+      { value: 2, label: "Ruim", description: "Serviço insatisfatório ou equipamentos com problemas" },
+      { value: 1, label: "Péssimo", description: "Equipamentos devolvidos sujos ou danificados" },
     ],
   },
   {
     id: 5,
     text: "Calibração e Limpeza - Como você classifica o serviço de calibração e limpeza dos equipamentos?",
-    description: "Avalie precisão, qualidade técnica e aparência final dos equipamentos calibrados.",
+    description:
+      "Avalie precisão, qualidade técnica e aparência final dos equipamentos calibrados.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
-      { value: 3, label: "Bom", description: "Serviço confiável e bem executado" },
-      { value: 2, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
-      { value: 1, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
+      { value: 5, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
+      { value: 4, label: "Bom", description: "Serviço confiável e bem executado" },
+      { value: 3, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
+      { value: 2, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
+      { value: 1, label: "Péssimo", description: "Serviço inadequado com problemas graves" },
     ],
   },
   {
     id: 6,
     text: "Certificados - Como você avalia o prazo de entrega dos certificados após a calibração?",
-    description: "Considere o cumprimento dos prazos informados e a clareza na comunicação sobre o status dos certificados.",
+    description:
+      "Considere o cumprimento dos prazos informados e a clareza na comunicação sobre o status dos certificados.",
     type: "level" as const,
     options: [
-      { value: 4, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
-      { value: 3, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
-      { value: 2, label: "Regular", description: "Atrasos ocasionais" },
-      { value: 1, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
+      { value: 5, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
+      { value: 4, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
+      { value: 3, label: "Regular", description: "Atrasos ocasionais" },
+      { value: 2, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
+      { value: 1, label: "Péssimo", description: "Problemas graves nos prazos de entrega" },
     ],
   },
   {
     id: 7,
     text: "Satisfação Geral - Você recomendaria a Tecnoiso para outras empresas ou parceiros comerciais?",
-    description: "Sua resposta nos ajuda a medir o nível de satisfação geral com nossos serviços.",
+    description:
+      "Sua resposta nos ajuda a medir o nível de satisfação geral com nossos serviços.",
     type: "binary" as const,
     options: [
       { value: 5, label: "Sim", description: "Recomendo plenamente a Tecnoiso" },
@@ -100,14 +119,11 @@ export default function Survey() {
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [questionStep, setQuestionStep] = useState(0);
-  const [clientInfo, setClientInfo] = useState({
-    name: "",
-    email: "",
-    company: "",
-  });
+  const [clientInfo, setClientInfo] = useState({ name: "", email: "", company: "" });
   const [ratings, setRatings] = useState<Record<number, number>>({});
   const [comments, setComments] = useState<Record<number, string>>({});
   const [generalFeedback, setGeneralFeedback] = useState("");
+  const [hoveredRating, setHoveredRating] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -142,13 +158,33 @@ export default function Survey() {
     return rating !== undefined && rating <= 2;
   };
 
+  const calculateOverallScore = () => {
+    const ratingValues = Object.values(ratings);
+    if (ratingValues.length === 0) return 0;
+    const sum = ratingValues.reduce((acc, val) => acc + val, 0);
+    return sum / ratingValues.length;
+  };
+
+  const categorizeRating = (rating: number): 'elogio' | 'tratativa' | 'critico' => {
+    if (rating >= 4) return 'elogio';
+    if (rating === 3) return 'tratativa';
+    return 'critico';
+  };
+
+  const getResolutionDeadline = (rating: number): string | null => {
+    if (rating <= 2) {
+      return new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    } else if (rating === 3) {
+      return new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
+    }
+    return null;
+  };
+
   const canSubmit = () => {
-    // Check if all questions are answered
     if (Object.keys(ratings).length !== surveyQuestions.length) {
       return false;
     }
 
-    // Check if all required comments are filled
     for (const question of surveyQuestions) {
       if (isCommentRequired(question.id)) {
         const comment = comments[question.id];
@@ -162,21 +198,18 @@ export default function Survey() {
   };
 
   const handleSubmit = async () => {
-    console.log("=== INICIANDO SUBMIT DA PESQUISA ===");
-    console.log("Ratings:", ratings);
-    console.log("Comments:", comments);
-    console.log("CanSubmit:", canSubmit());
-    
     if (!canSubmit()) {
       toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
-      console.error("Validação falhou - pesquisa incompleta");
       return;
     }
 
     setIsSubmitting(true);
-    console.log("Enviando dados da pesquisa...");
     
     try {
+      const overallScore = calculateOverallScore();
+      const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
+      const initialStatus = hasCriticalIssues ? "pending" : "resolved";
+
       const { data: surveyResponse, error: surveyError } = await supabase
         .from("survey_responses")
         .insert({
@@ -184,30 +217,19 @@ export default function Survey() {
           client_email: clientInfo.email,
           company: clientInfo.company,
           general_feedback: generalFeedback || null,
+          overall_score: overallScore,
+          has_critical_issues: hasCriticalIssues,
+          status: initialStatus,
         })
         .select()
         .single();
 
-      if (surveyError) {
-        console.error("Erro ao inserir survey_responses:", surveyError);
-        throw surveyError;
-      }
-      
-      console.log("Survey response criado:", surveyResponse);
+      if (surveyError) throw surveyError;
 
       const items = surveyQuestions.map((question) => {
         const rating = ratings[question.id];
-        const isCritical = rating === 1; // Ruim
-        const needsReview = rating === 2; // Regular
-        
-        let resolutionDeadline = null;
-        if (isCritical) {
-          // 3 dias para resolver pontos críticos
-          resolutionDeadline = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
-        } else if (needsReview) {
-          // 15 dias para revisar
-          resolutionDeadline = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
-        }
+        const category = categorizeRating(rating);
+        const isCritical = category === 'critico';
         
         return {
           survey_response_id: surveyResponse.id,
@@ -215,43 +237,35 @@ export default function Survey() {
           rating: rating,
           comment: comments[question.id] || null,
           is_critical: isCritical,
-          is_comment_required: rating <= 2,
-          resolution_deadline: resolutionDeadline,
+          is_comment_required: isCommentRequired(question.id),
+          resolution_deadline: getResolutionDeadline(rating),
+          resolved_at: !isCritical ? new Date().toISOString() : null,
         };
       });
 
-      console.log("Inserindo survey items:", items);
-      
       const { error: itemsError } = await supabase
         .from("survey_items")
         .insert(items);
 
-      if (itemsError) {
-        console.error("Erro ao inserir survey_items:", itemsError);
-        throw itemsError;
-      }
-      
-      console.log("Survey items inseridos com sucesso");
+      if (itemsError) throw itemsError;
 
-      // Call edge function to send notification email
-      console.log("Chamando edge function para enviar email...");
-      const { data: emailData, error: emailError } = await supabase.functions.invoke("send-survey-notification", {
-        body: {
-          surveyId: surveyResponse.id,
-          clientName: clientInfo.name,
-          clientEmail: clientInfo.email,
-          company: clientInfo.company,
-        },
-      });
-      
-      if (emailError) {
-        console.error("Erro ao enviar email:", emailError);
-        // Não bloqueia o fluxo se o email falhar
-      } else {
-        console.log("Email enviado com sucesso:", emailData);
+      const criticalCount = items.filter(i => i.is_critical).length;
+      const treatmentCount = items.filter(i => !i.is_critical && i.resolution_deadline).length;
+
+      if (hasCriticalIssues || treatmentCount > 0) {
+        await supabase.functions.invoke("send-survey-notification", {
+          body: {
+            surveyId: surveyResponse.id,
+            clientName: clientInfo.name,
+            clientEmail: clientInfo.email,
+            company: clientInfo.company,
+            criticalCount,
+            treatmentCount,
+            overallScore: overallScore.toFixed(2),
+          },
+        });
       }
 
-      console.log("=== PESQUISA FINALIZADA COM SUCESSO ===");
       toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
       navigate("/thank-you");
     } catch (error) {
@@ -295,25 +309,26 @@ export default function Survey() {
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
-      <div className="absolute inset-0 z-0 opacity-10">
+      <div className="absolute inset-0 z-0">
         <video
           autoPlay
           loop
           muted
           playsInline
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover opacity-90"
         >
           <source
             src="https://res.cloudinary.com/dvqhv29io/video/upload/v1/video_1_rnnccy.mp4"
             type="video/mp4"
           />
         </video>
+        <div className="absolute inset-0 bg-black/20" />
       </div>
 
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
         <div
           ref={cardRef}
-          className="w-full max-w-2xl bg-white/10 backdrop-blur-md rounded-2xl shadow-2xl p-6 border border-white/20"
+          className="w-full max-w-2xl bg-gray-900/95 backdrop-blur-sm rounded-2xl shadow-2xl p-4 sm:p-8 border border-gray-700/50"
         >
           {step === 0 ? (
             <>
@@ -321,19 +336,19 @@ export default function Survey() {
                 <img 
                   src={tecnoIsoLogo} 
                   alt="Tecnoiso Logo" 
-                  className="h-12 mb-4"
+                  className="h-10 sm:h-12 mb-4"
                 />
-                <h1 className="text-3xl font-bold text-white text-center">
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-100 text-center">
                   Pesquisa de Satisfação
                 </h1>
               </div>
-              <p className="text-white/80 mb-8 text-center">
+              <p className="text-gray-300 mb-8 text-center text-sm sm:text-base">
                 Por favor, preencha seus dados para começar
               </p>
 
               <form onSubmit={handleClientInfoSubmit} className="space-y-6">
                 <div>
-                  <Label htmlFor="name" className="text-white">Nome Completo</Label>
+                  <Label htmlFor="name" className="text-gray-200 font-medium">Nome Completo</Label>
                   <Input
                     id="name"
                     value={clientInfo.name}
@@ -342,11 +357,12 @@ export default function Survey() {
                     }
                     required
                     placeholder="Seu nome"
+                    className="bg-gray-800 border-gray-700 text-gray-100 placeholder:text-gray-500"
                   />
                 </div>
 
                 <div>
-                  <Label htmlFor="email" className="text-white">E-mail</Label>
+                  <Label htmlFor="email" className="text-gray-200 font-medium">E-mail</Label>
                   <Input
                     id="email"
                     type="email"
@@ -356,11 +372,12 @@ export default function Survey() {
                     }
                     required
                     placeholder="seu@email.com"
+                    className="bg-gray-800 border-gray-700 text-gray-100 placeholder:text-gray-500"
                   />
                 </div>
 
                 <div>
-                  <Label htmlFor="company" className="text-white">Empresa</Label>
+                  <Label htmlFor="company" className="text-gray-200 font-medium">Empresa</Label>
                   <Input
                     id="company"
                     value={clientInfo.company}
@@ -369,6 +386,7 @@ export default function Survey() {
                     }
                     required
                     placeholder="Nome da empresa"
+                    className="bg-gray-800 border-gray-700 text-gray-100 placeholder:text-gray-500"
                   />
                 </div>
 
@@ -384,7 +402,7 @@ export default function Survey() {
                   variant="ghost"
                   size="icon"
                   onClick={() => questionStep === 0 ? setStep(0) : handlePrevQuestion()}
-                  className="hover:bg-white/10 text-white"
+                  className="hover:bg-gray-700 text-gray-200"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
@@ -392,9 +410,9 @@ export default function Survey() {
                   <img 
                     src={tecnoIsoLogo} 
                     alt="Tecnoiso Logo" 
-                    className="h-10 mb-2"
+                    className="h-8 sm:h-10 mb-2"
                   />
-                  <h2 className="text-xl font-bold text-white">
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-100">
                     Pergunta {questionStep + 1} de {surveyQuestions.length}
                   </h2>
                 </div>
@@ -402,50 +420,208 @@ export default function Survey() {
               </div>
 
               <div className="space-y-6 mb-8">
-                <div className="p-6 rounded-xl bg-white/5 space-y-4">
+                <div className="p-4 sm:p-6 rounded-xl bg-gray-800/70 border border-gray-700/50 space-y-4">
                   <div>
-                    <h3 className="font-semibold text-white mb-2 text-lg">
+                    <h3 className="font-semibold text-gray-100 mb-2 text-base sm:text-lg">
                       {currentQuestion.text}
                     </h3>
-                    <p className="text-sm text-white/70">
+                    <p className="text-xs sm:text-sm text-gray-300">
                       💬 {currentQuestion.description}
                     </p>
                   </div>
 
-                  <RadioGroup
-                    value={ratings[currentQuestion.id]?.toString()}
-                    onValueChange={(value) =>
-                      handleRating(currentQuestion.id, parseInt(value))
-                    }
-                  >
-                    <div className="space-y-3">
-                      {currentQuestion.options.map((option) => (
-                        <div
-                          key={option.value}
-                          className="flex items-start space-x-3 p-3 rounded-lg hover:bg-white/10 transition-colors"
-                        >
-                          <RadioGroupItem
-                            value={option.value.toString()}
-                            id={`q${currentQuestion.id}-${option.value}`}
-                          />
-                          <Label
-                            htmlFor={`q${currentQuestion.id}-${option.value}`}
-                            className="flex-1 cursor-pointer text-white"
+                  {/* Sistema de Avaliação com Emojis em Onda */}
+                  <div className="py-6">
+                    <div className="flex justify-center gap-3 sm:gap-6 mb-8">
+                      {currentQuestion.options.map((option) => {
+                        const isSelected = ratings[currentQuestion.id] === option.value;
+                        const isHovered = hoveredRating === option.value;
+                        const shouldAnimate = hoveredRating !== null && Math.abs(option.value - hoveredRating) <= 2;
+                        const distanceFromHovered = hoveredRating ? Math.abs(option.value - hoveredRating) : 0;
+                        
+                        const gifMap: Record<number, string> = {
+                          5: apaixonadoGif,
+                          4: felizGif, 
+                          3: entediadoGif,
+                          2: tristeGif,
+                          1: nervosoGif
+                        };
+
+                        const colorMap: Record<number, string> = {
+                          5: "from-green-600 to-green-700",
+                          4: "from-green-500 to-green-600",
+                          3: "from-yellow-500 to-yellow-600",
+                          2: "from-orange-500 to-orange-600",
+                          1: "from-red-600 to-red-700"
+                        };
+                        
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => handleRating(currentQuestion.id, option.value)}
+                            onMouseEnter={() => setHoveredRating(option.value)}
+                            onMouseLeave={() => setHoveredRating(null)}
+                            className="relative group focus:outline-none"
                           >
-                            <div className="font-medium">{option.label}</div>
-                            <div className="text-sm text-white/60">
-                              {option.description}
+                            <div
+                              className={`
+                                w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center
+                                rounded-full overflow-hidden
+                                transition-all duration-500 ease-out
+                                ${isSelected ? 'scale-[1.35] shadow-2xl' : ''}
+                                ${shouldAnimate && !isSelected ? 'animate-wave-smooth' : ''}
+                                ${isHovered && !isSelected ? 'scale-125 shadow-xl' : ''}
+                                ${!isHovered && !isSelected ? 'scale-100' : ''}
+                              `}
+                              style={{
+                                animationDelay: `${distanceFromHovered * 0.08}s`,
+                                background: 'transparent',
+                                filter: isSelected || isHovered ? 'drop-shadow(0 0 20px rgba(255,255,255,0.5))' : 'none'
+                              }}
+                            >
+                              <img 
+                                src={gifMap[option.value]}
+                                alt={option.label}
+                                className={`
+                                  w-full h-full object-cover pointer-events-none
+                                  transition-all duration-500
+                                  ${isSelected ? 'brightness-110 contrast-110' : 'brightness-100'}
+                                  ${isHovered ? 'brightness-105' : ''}
+                                `}
+                                style={{
+                                  mixBlendMode: 'normal',
+                                  transform: isSelected ? 'scale(1.1) rotate(5deg)' : isHovered ? 'scale(1.05)' : 'scale(1)'
+                                }}
+                              />
                             </div>
-                          </Label>
-                        </div>
-                      ))}
+
+                            {isSelected && (
+                              <>
+                                <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-20 blur-2xl rounded-full animate-pulse-slow`} />
+                                <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-10 blur-3xl rounded-full animate-pulse-slow`} style={{ animationDelay: '0.5s' }} />
+                              </>
+                            )}
+
+                            {isHovered && !isSelected && (
+                              <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-10 blur-xl rounded-full animate-pulse-fast`} />
+                            )}
+
+                            <p className={`
+                              text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-300
+                              ${isSelected ? 'text-white scale-110 font-bold' : ''}
+                              ${isHovered && !isSelected ? 'text-white scale-105' : ''}
+                              ${!isHovered && !isSelected ? 'text-gray-400' : ''}
+                            `}>
+                              {option.label}
+                            </p>
+
+                            {isSelected && (
+                              <div className="absolute -bottom-3 left-1/2 transform -translate-x-1/2">
+                                <div className="w-2 h-2 rounded-full bg-white animate-ping" />
+                                <div className="absolute top-0 left-0 w-2 h-2 rounded-full bg-white/50" />
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
-                  </RadioGroup>
+
+                    <div className="relative h-3 bg-gray-700 rounded-full overflow-hidden mb-6">
+                      <div 
+                        className="h-full transition-all duration-500 ease-out rounded-full"
+                        style={{
+                          width: `${((hoveredRating || ratings[currentQuestion.id] || 0) / 5) * 100}%`,
+                          background: (hoveredRating || ratings[currentQuestion.id] || 0) >= 4
+                            ? 'linear-gradient(90deg, #22c55e, #16a34a)'
+                            : (hoveredRating || ratings[currentQuestion.id] || 0) === 3
+                            ? 'linear-gradient(90deg, #eab308, #ca8a04)'
+                            : (hoveredRating || ratings[currentQuestion.id] || 0) >= 2
+                            ? 'linear-gradient(90deg, #f97316, #ea580c)'
+                            : 'linear-gradient(90deg, #ef4444, #dc2626)'
+                        }}
+                      />
+                    </div>
+
+                    {(hoveredRating || ratings[currentQuestion.id]) && (
+                      <div className={`
+                        p-4 rounded-lg border-2 border-white/20 transition-all duration-300
+                        ${(hoveredRating || ratings[currentQuestion.id] || 0) >= 4
+                          ? 'bg-gradient-to-r from-green-600/20 to-green-700/20'
+                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 3
+                          ? 'bg-gradient-to-r from-yellow-500/20 to-yellow-600/20'
+                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 2
+                          ? 'bg-gradient-to-r from-orange-500/20 to-orange-600/20'
+                          : 'bg-gradient-to-r from-red-600/20 to-red-700/20'
+                        }
+                      `}>
+                        <p className="text-white text-center font-medium text-sm sm:text-base">
+                          {currentQuestion.options.find(
+                            opt => opt.value === (hoveredRating || ratings[currentQuestion.id])
+                          )?.description}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <style>{`
+                    @keyframes wave-smooth {
+                      0% {
+                        transform: translateY(0) scale(1) rotate(0deg);
+                      }
+                      25% {
+                        transform: translateY(-8px) scale(1.12) rotate(3deg);
+                      }
+                      50% {
+                        transform: translateY(-14px) scale(1.18) rotate(-2deg);
+                      }
+                      75% {
+                        transform: translateY(-8px) scale(1.12) rotate(2deg);
+                      }
+                      100% {
+                        transform: translateY(0) scale(1) rotate(0deg);
+                      }
+                    }
+
+                    .animate-wave-smooth {
+                      animation: wave-smooth 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+                    }
+
+                    @keyframes pulse-slow {
+                      0%, 100% {
+                        opacity: 0.2;
+                        transform: scale(1);
+                      }
+                      50% {
+                        opacity: 0.4;
+                        transform: scale(1.05);
+                      }
+                    }
+
+                    .animate-pulse-slow {
+                      animation: pulse-slow 2s ease-in-out infinite;
+                    }
+
+                    @keyframes pulse-fast {
+                      0%, 100% {
+                        opacity: 0.1;
+                        transform: scale(1);
+                      }
+                      50% {
+                        opacity: 0.2;
+                        transform: scale(1.1);
+                      }
+                    }
+
+                    .animate-pulse-fast {
+                      animation: pulse-fast 1s ease-in-out infinite;
+                    }
+                  `}</style>
 
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
-                      <Label htmlFor={`comment-${currentQuestion.id}`} className="text-red-300 font-semibold">
-                        Comentário obrigatório * {ratings[currentQuestion.id] === 1 ? "(Ponto Crítico - 3 dias)" : "(Revisar - 15 dias)"}
+                      <Label htmlFor={`comment-${currentQuestion.id}`} className="text-red-300 font-semibold text-sm">
+                        Comentário obrigatório (avaliação Ruim ou Péssimo) *
                       </Label>
                       <Textarea
                         id={`comment-${currentQuestion.id}`}
@@ -453,7 +629,7 @@ export default function Survey() {
                         onChange={(e) => handleComment(currentQuestion.id, e.target.value)}
                         placeholder="Por favor, explique sua avaliação..."
                         rows={3}
-                        className="resize-none border-red-300/50 focus:border-red-300"
+                        className="resize-none border-red-300/50 focus:border-red-300 bg-gray-800 text-gray-100"
                         required
                       />
                     </div>
@@ -462,12 +638,12 @@ export default function Survey() {
               </div>
 
               {questionStep === surveyQuestions.length - 1 && (
-                <div className="p-6 rounded-xl bg-white/5 space-y-4 mb-6">
+                <div className="p-4 sm:p-6 rounded-xl bg-gray-800/70 border border-gray-700/50 space-y-4 mb-6">
                   <div>
-                    <Label htmlFor="general-feedback" className="text-white font-semibold">
-                      Deixe suas críticas, sugestões ou elogios
+                    <Label htmlFor="general-feedback" className="text-gray-200 font-semibold text-sm sm:text-base">
+                      Deixe suas críticas, sugestões ou elogios (opcional)
                     </Label>
-                    <p className="text-sm text-white/70 mb-2">
+                    <p className="text-xs sm:text-sm text-gray-300 mb-2">
                       💬 Espaço livre para registrar comentários sobre qualquer etapa do atendimento, sugestões de melhoria ou agradecimentos à equipe.
                     </p>
                     <Textarea
@@ -476,7 +652,7 @@ export default function Survey() {
                       onChange={(e) => setGeneralFeedback(e.target.value)}
                       placeholder="Escreva aqui seu comentário geral..."
                       rows={4}
-                      className="resize-none"
+                      className="resize-none bg-gray-800 border-gray-700 text-gray-100 placeholder:text-gray-500"
                     />
                   </div>
                 </div>

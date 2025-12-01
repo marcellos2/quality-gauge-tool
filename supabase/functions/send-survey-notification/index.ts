@@ -1,18 +1,19 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SmtpClient } from "https://deno.land/x/smtp/mod.ts";
+import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-interface SurveyNotification {
-  surveyId: string;
-  clientName: string;
-  clientEmail: string;
-  company: string;
-}
+const SurveyNotificationSchema = z.object({
+  surveyId: z.string().uuid(),
+  clientName: z.string().trim().min(1).max(200),
+  clientEmail: z.string().email().max(255),
+  company: z.string().trim().min(1).max(200),
+});
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -26,7 +27,20 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_ANON_KEY') ?? ''
     );
 
-    const { surveyId, clientName, clientEmail, company }: SurveyNotification = await req.json();
+    const requestBody = await req.json();
+    const validationResult = SurveyNotificationSchema.safeParse(requestBody);
+    
+    if (!validationResult.success) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid input', details: validationResult.error.issues }),
+        {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          status: 400,
+        }
+      );
+    }
+
+    const { surveyId, clientName, clientEmail, company } = validationResult.data;
 
     console.log('Processing survey notification:', { surveyId, clientName, company });
 
@@ -119,11 +133,9 @@ serve(async (req) => {
       password: gmailPassword,
     });
 
-    const recipients = `${gmailUser}, mclsouza1613ad@gmail.com`;
-
     await smtp.send({
       from: gmailUser,
-      to: recipients,
+      to: gmailUser,
       subject,
       content: `Content-Type: text/html; charset=utf-8\r\n\r\n${htmlBody}`,
     });
