@@ -9,9 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { LogOut, AlertCircle, Clock, CheckCircle2, BarChart3, Home, FileText, Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User } from "lucide-react";
+import { LogOut, AlertCircle, Clock, CheckCircle2, BarChart3, Home, FileText, Settings, ArrowLeft, Menu, X, TrendingUp } from "lucide-react";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import * as XLSX from 'xlsx';
 
 interface SurveyResponse {
   id: string;
@@ -51,8 +50,6 @@ export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [loading, setLoading] = useState(true);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
 
   useEffect(() => {
     checkAuth();
@@ -235,35 +232,7 @@ export default function Dashboard() {
   const getCriticalSurveys = () => surveys.filter(s => s.has_critical_issues);
   const getPendingSurveys = () => surveys.filter(s => s.status === "pending");
   
-  // Nova lógica: agrupar itens resolvidos por cliente
-  const getResolvedItemsByClient = () => {
-    const grouped: Record<string, { 
-      clientName: string; 
-      company: string; 
-      clientEmail: string;
-      items: SurveyItem[]; 
-    }> = {};
-    
-    allSurveyItems.filter(item => item.resolved_at !== null).forEach(item => {
-      const survey = surveys.find(s => s.id === item.survey_response_id);
-      if (!survey) return;
-      
-      const key = `${survey.client_name}-${survey.company}`;
-      if (!grouped[key]) {
-        grouped[key] = {
-          clientName: survey.client_name,
-          company: survey.company,
-          clientEmail: survey.client_email,
-          items: []
-        };
-      }
-      grouped[key].items.push(item);
-    });
-    
-    return Object.values(grouped);
-  };
-
-  // Manter função antiga para compatibilidade com cards de estatísticas
+  // Para resolvidas, vamos considerar pesquisas que têm todos os itens críticos resolvidos
   const getResolvedSurveys = () => {
     const grouped = getGroupedSurveys();
     return grouped.filter(group => 
@@ -371,56 +340,8 @@ export default function Dashboard() {
 
   // 6. Taxa de Resolução
   const getResolutionRate = () => {
-    const totalCriticalItems = allSurveyItems.filter(i => i.is_critical).length;
-    if (totalCriticalItems === 0) return "0.0";
-    const resolvedCriticalItems = allSurveyItems.filter(i => i.is_critical && i.resolved_at).length;
-    return ((resolvedCriticalItems / totalCriticalItems) * 100).toFixed(1);
-  };
-
-  // Função para exportar dados para Excel
-  const exportToExcel = () => {
-    let filteredSurveys = surveys;
-    
-    // Aplicar filtros de data se definidos
-    if (startDate || endDate) {
-      filteredSurveys = surveys.filter(survey => {
-        const surveyDate = new Date(survey.created_at);
-        const start = startDate ? new Date(startDate) : new Date(0);
-        const end = endDate ? new Date(endDate) : new Date();
-        return surveyDate >= start && surveyDate <= end;
-      });
-    }
-
-    // Preparar dados para exportação
-    const exportData = filteredSurveys.flatMap(survey => {
-      const items = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-      return items.map(item => ({
-        'Data': new Date(survey.created_at).toLocaleDateString('pt-BR'),
-        'Cliente': survey.client_name,
-        'Empresa': survey.company,
-        'Email': survey.client_email,
-        'Questão': item.question_text,
-        'Nota': item.rating,
-        'Comentário': item.comment || '-',
-        'Crítico': item.is_critical ? 'Sim' : 'Não',
-        'Status': item.resolved_at ? 'Resolvido' : 'Pendente',
-        'Data Resolução': item.resolved_at ? new Date(item.resolved_at).toLocaleDateString('pt-BR') : '-',
-        'Notas de Resolução': item.resolution_notes || '-',
-        'Nota Geral Pesquisa': survey.overall_score?.toFixed(2) || '-'
-      }));
-    });
-
-    // Criar planilha
-    const ws = XLSX.utils.json_to_sheet(exportData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Pesquisas');
-
-    // Gerar nome do arquivo com data
-    const fileName = `Relatorio_Pesquisas_${startDate || 'inicio'}_a_${endDate || 'hoje'}.xlsx`;
-    
-    // Download
-    XLSX.writeFile(wb, fileName);
-    toast.success('Relatório exportado com sucesso!');
+    if (surveys.length === 0) return "0.0";
+    return ((getResolvedSurveys().length / surveys.length) * 100).toFixed(1);
   };
 
   const satisfactionTrend = getSatisfactionTrend();
@@ -527,19 +448,8 @@ export default function Dashboard() {
                 <p className="text-sm text-gray-500">Sistema de Gestão de Satisfação - TecnoISO</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="text-sm text-gray-500 hidden md:block">
-                {new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate("/")}
-                className="flex items-center gap-2"
-              >
-                <Home className="h-4 w-4" />
-                Início
-              </Button>
+            <div className="text-sm text-gray-500">
+              {new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </div>
           </div>
         </header>
@@ -745,56 +655,15 @@ export default function Dashboard() {
                       )}
                     </TabsContent>
 
-                     <TabsContent value="resolved" className="space-y-4">
-                      {getResolvedItemsByClient().length > 0 ? (
-                        getResolvedItemsByClient().map((clientGroup) => (
-                          <Card key={`${clientGroup.clientName}-${clientGroup.company}`} className="p-6 hover:shadow-lg transition-all">
-                            <div className="flex items-start justify-between mb-4">
-                              <div className="flex items-center gap-3">
-                                <div className="p-2 bg-green-100 rounded-full">
-                                  <User className="h-5 w-5 text-green-600" />
-                                </div>
-                                <div>
-                                  <h3 className="text-lg font-bold text-gray-900">{clientGroup.clientName}</h3>
-                                  <p className="text-sm text-gray-600">{clientGroup.company}</p>
-                                  <p className="text-xs text-gray-500">{clientGroup.clientEmail}</p>
-                                </div>
-                              </div>
-                              <Badge className="bg-green-100 text-green-800 border-green-200">
-                                {clientGroup.items.length} {clientGroup.items.length === 1 ? 'item resolvido' : 'itens resolvidos'}
-                              </Badge>
-                            </div>
-                            
-                            <div className="space-y-2">
-                              {clientGroup.items.map((item) => (
-                                <div key={item.id} className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-100">
-                                  <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0" />
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-medium text-gray-900 truncate">{item.question_text}</p>
-                                    <div className="flex items-center gap-2 mt-1">
-                                      <span className="text-xs text-gray-600">
-                                        Nota: {item.rating}/5
-                                      </span>
-                                      <span className="text-xs text-gray-400">•</span>
-                                      <span className="text-xs text-gray-600">
-                                        Resolvido em: {new Date(item.resolved_at!).toLocaleDateString('pt-BR')}
-                                      </span>
-                                    </div>
-                                    {item.resolution_notes && (
-                                      <p className="text-xs text-gray-600 mt-1 italic">
-                                        "{item.resolution_notes.substring(0, 100)}{item.resolution_notes.length > 100 ? '...' : ''}"
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </Card>
+                    <TabsContent value="resolved" className="space-y-4">
+                      {getResolvedSurveys().length > 0 ? (
+                        getResolvedSurveys().map((group) => (
+                          <ResolvedSurveyCard key={`${group.client_name}-${group.company}`} group={group} onView={handleViewSurvey} />
                         ))
                       ) : (
                         <Card className="p-8 text-center">
                           <Clock className="w-16 h-16 mx-auto text-yellow-500 mb-4" />
-                          <p className="text-gray-600">Nenhum item resolvido ainda.</p>
+                          <p className="text-gray-600">Nenhuma pesquisa resolvida ainda.</p>
                         </Card>
                       )}
                     </TabsContent>
@@ -866,62 +735,30 @@ export default function Dashboard() {
               {activeTab === "settings" && (
                 <div className="space-y-6">
                   <Card className="p-6">
-                    <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
-                      <Download className="h-5 w-5" />
-                      Exportar Relatórios
-                    </h3>
-                    
+                    <h3 className="text-xl font-semibold mb-4">⚙️ Configurações do Sistema</h3>
                     <div className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                         <div>
-                          <Label htmlFor="startDate" className="flex items-center gap-2 mb-2">
-                            <Calendar className="h-4 w-4" />
-                            Data Inicial
-                          </Label>
-                          <input
-                            id="startDate"
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                          />
+                          <p className="font-semibold">Notificações por Email</p>
+                          <p className="text-sm text-gray-600">Receber alertas de pesquisas críticas</p>
                         </div>
-                        
-                        <div>
-                          <Label htmlFor="endDate" className="flex items-center gap-2 mb-2">
-                            <Calendar className="h-4 w-4" />
-                            Data Final
-                          </Label>
-                          <input
-                            id="endDate"
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => setEndDate(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                          />
-                        </div>
+                        <Button variant="outline">Configurar</Button>
                       </div>
-
-                      <div className="flex items-center justify-between p-4 bg-gradient-to-r from-green-50 to-blue-50 rounded-lg border border-green-200">
+                      
+                      <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                         <div>
-                          <p className="font-semibold text-gray-900">Exportar para Excel</p>
-                          <p className="text-sm text-gray-600">
-                            {startDate && endDate 
-                              ? `Período: ${new Date(startDate).toLocaleDateString('pt-BR')} até ${new Date(endDate).toLocaleDateString('pt-BR')}`
-                              : startDate
-                              ? `A partir de ${new Date(startDate).toLocaleDateString('pt-BR')}`
-                              : endDate
-                              ? `Até ${new Date(endDate).toLocaleDateString('pt-BR')}`
-                              : 'Todos os registros'}
-                          </p>
+                          <p className="font-semibold">Prazo de Resolução</p>
+                          <p className="text-sm text-gray-600">Definir prazos padrão para cada tipo</p>
                         </div>
-                        <Button 
-                          onClick={exportToExcel}
-                          className="bg-green-600 hover:bg-green-700"
-                        >
-                          <Download className="h-4 w-4 mr-2" />
-                          Exportar
-                        </Button>
+                        <Button variant="outline">Configurar</Button>
+                      </div>
+                      
+                      <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                        <div>
+                          <p className="font-semibold">Exportar Relatórios</p>
+                          <p className="text-sm text-gray-600">Gerar relatórios em PDF ou Excel</p>
+                        </div>
+                        <Button variant="outline">Exportar</Button>
                       </div>
                     </div>
                   </Card>
