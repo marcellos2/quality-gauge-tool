@@ -71,11 +71,9 @@ await client.connectTLS({
   password: gmailPass,
 });
 
-const testRecipient = "mclsouza1613ad@gmail.com";
-
 await client.send({
   from: gmailUser,
-  to: `${clientEmail}, mclsouza1613ad@gmail.com`,
+  to: clientEmail,
   subject,
   content: `Content-Type: text/html; charset=utf-8\r\n\r\n${htmlBody}`,
 });

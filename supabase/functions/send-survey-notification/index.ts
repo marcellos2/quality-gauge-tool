@@ -119,11 +119,9 @@ serve(async (req) => {
       password: gmailPassword,
     });
 
-    const recipients = `${gmailUser}, mclsouza1613ad@gmail.com`;
-
     await smtp.send({
       from: gmailUser,
-      to: recipients,
+      to: gmailUser,
       subject,
       content: `Content-Type: text/html; charset=utf-8\r\n\r\n${htmlBody}`,
     });
