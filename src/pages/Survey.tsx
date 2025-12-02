@@ -1,4 +1,4 @@
-// Survey.tsx COMPLETO ATUALIZADO
+// Survey.tsx COMPLETO ATUALIZADO - CORRIGIDO
 // Comentário obrigatório apenas para avaliações Ruim (2) ou Péssimo (1)
 
 import { useState, useEffect, useRef } from "react";
@@ -210,9 +210,13 @@ export default function Survey() {
       const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
       const initialStatus = hasCriticalIssues ? "pending" : "resolved";
 
-      const { data: surveyResponse, error: surveyError } = await supabase
+      // Gerar UUID no frontend para não depender de SELECT
+      const surveyResponseId = crypto.randomUUID();
+
+      const { error: surveyError } = await supabase
         .from("survey_responses")
         .insert({
+          id: surveyResponseId,
           client_name: clientInfo.name,
           client_email: clientInfo.email,
           company: clientInfo.company,
@@ -220,9 +224,7 @@ export default function Survey() {
           overall_score: overallScore,
           has_critical_issues: hasCriticalIssues,
           status: initialStatus,
-        })
-        .select()
-        .single();
+        });
 
       if (surveyError) throw surveyError;
 
@@ -232,7 +234,7 @@ export default function Survey() {
         const isCritical = category === 'critico';
         
         return {
-          survey_response_id: surveyResponse.id,
+          survey_response_id: surveyResponseId,
           question_text: question.text,
           rating: rating,
           comment: comments[question.id] || null,
@@ -256,7 +258,7 @@ export default function Survey() {
         try {
           const { data: emailData, error: emailError } = await supabase.functions.invoke("send-survey-notification", {
             body: {
-              surveyId: surveyResponse.id,
+              surveyId: surveyResponseId,
               clientName: clientInfo.name,
               clientEmail: clientInfo.email,
               company: clientInfo.company,
