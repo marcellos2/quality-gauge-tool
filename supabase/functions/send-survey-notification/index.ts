@@ -13,6 +13,9 @@ const SurveyNotificationSchema = z.object({
   clientName: z.string().trim().min(1).max(200),
   clientEmail: z.string().email().max(255),
   company: z.string().trim().min(1).max(200),
+  criticalCount: z.number().optional(),
+  treatmentCount: z.number().optional(),
+  overallScore: z.string().optional(),
 });
 
 serve(async (req) => {

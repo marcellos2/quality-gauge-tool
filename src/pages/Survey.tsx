@@ -253,17 +253,29 @@ export default function Survey() {
       const treatmentCount = items.filter(i => !i.is_critical && i.resolution_deadline).length;
 
       if (hasCriticalIssues || treatmentCount > 0) {
-        await supabase.functions.invoke("send-survey-notification", {
-          body: {
-            surveyId: surveyResponse.id,
-            clientName: clientInfo.name,
-            clientEmail: clientInfo.email,
-            company: clientInfo.company,
-            criticalCount,
-            treatmentCount,
-            overallScore: overallScore.toFixed(2),
-          },
-        });
+        try {
+          const { data: emailData, error: emailError } = await supabase.functions.invoke("send-survey-notification", {
+            body: {
+              surveyId: surveyResponse.id,
+              clientName: clientInfo.name,
+              clientEmail: clientInfo.email,
+              company: clientInfo.company,
+              criticalCount,
+              treatmentCount,
+              overallScore: overallScore.toFixed(2),
+            },
+          });
+          
+          if (emailError) {
+            console.error("Erro ao enviar notificação por email:", emailError);
+            // Não bloqueia o fluxo se o email falhar
+          } else {
+            console.log("Email de notificação enviado com sucesso:", emailData);
+          }
+        } catch (emailError) {
+          console.error("Exceção ao enviar notificação:", emailError);
+          // Não bloqueia o fluxo se o email falhar
+        }
       }
 
       toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
