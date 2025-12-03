@@ -9,9 +9,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { LogOut, AlertCircle, Clock, CheckCircle2, BarChart3, Home, FileText, Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User } from "lucide-react";
+import { LogOut, AlertCircle, Clock, CheckCircle2, BarChart3, Home, FileText, Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User, FileSpreadsheet, FileDown } from "lucide-react";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import * as XLSX from 'xlsx';
+import { exportToExcel, exportToPDF, type ExportFilter } from "@/utils/exportUtils";
 
 interface SurveyResponse {
   id: string;
@@ -53,6 +53,8 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [exportFilter, setExportFilter] = useState<ExportFilter>('all');
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     checkAuth();
@@ -377,50 +379,29 @@ export default function Dashboard() {
     return ((resolvedCriticalItems / totalCriticalItems) * 100).toFixed(1);
   };
 
-  // Função para exportar dados para Excel
-  const exportToExcel = () => {
-    let filteredSurveys = surveys;
-    
-    // Aplicar filtros de data se definidos
-    if (startDate || endDate) {
-      filteredSurveys = surveys.filter(survey => {
-        const surveyDate = new Date(survey.created_at);
-        const start = startDate ? new Date(startDate) : new Date(0);
-        const end = endDate ? new Date(endDate) : new Date();
-        return surveyDate >= start && surveyDate <= end;
-      });
+  // Funções de exportação
+  const handleExportExcel = () => {
+    setIsExporting(true);
+    try {
+      exportToExcel(surveys, allSurveyItems, exportFilter, startDate, endDate);
+      toast.success('Relatório Excel exportado com sucesso!');
+    } catch (error) {
+      toast.error('Erro ao exportar Excel');
+      console.error(error);
     }
+    setIsExporting(false);
+  };
 
-    // Preparar dados para exportação
-    const exportData = filteredSurveys.flatMap(survey => {
-      const items = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-      return items.map(item => ({
-        'Data': new Date(survey.created_at).toLocaleDateString('pt-BR'),
-        'Cliente': survey.client_name,
-        'Empresa': survey.company,
-        'Email': survey.client_email,
-        'Questão': item.question_text,
-        'Nota': item.rating,
-        'Comentário': item.comment || '-',
-        'Crítico': item.is_critical ? 'Sim' : 'Não',
-        'Status': item.resolved_at ? 'Resolvido' : 'Pendente',
-        'Data Resolução': item.resolved_at ? new Date(item.resolved_at).toLocaleDateString('pt-BR') : '-',
-        'Notas de Resolução': item.resolution_notes || '-',
-        'Nota Geral Pesquisa': survey.overall_score?.toFixed(2) || '-'
-      }));
-    });
-
-    // Criar planilha
-    const ws = XLSX.utils.json_to_sheet(exportData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Pesquisas');
-
-    // Gerar nome do arquivo com data
-    const fileName = `Relatorio_Pesquisas_${startDate || 'inicio'}_a_${endDate || 'hoje'}.xlsx`;
-    
-    // Download
-    XLSX.writeFile(wb, fileName);
-    toast.success('Relatório exportado com sucesso!');
+  const handleExportPDF = async () => {
+    setIsExporting(true);
+    try {
+      await exportToPDF(surveys, allSurveyItems, exportFilter, startDate, endDate);
+      toast.success('Relatório PDF exportado com sucesso!');
+    } catch (error) {
+      toast.error('Erro ao exportar PDF');
+      console.error(error);
+    }
+    setIsExporting(false);
   };
 
   const satisfactionTrend = getSatisfactionTrend();
@@ -902,26 +883,94 @@ export default function Dashboard() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between p-4 bg-gradient-to-r from-green-50 to-blue-50 rounded-lg border border-green-200">
-                        <div>
-                          <p className="font-semibold text-gray-900">Exportar para Excel</p>
-                          <p className="text-sm text-gray-600">
-                            {startDate && endDate 
-                              ? `Período: ${new Date(startDate).toLocaleDateString('pt-BR')} até ${new Date(endDate).toLocaleDateString('pt-BR')}`
-                              : startDate
-                              ? `A partir de ${new Date(startDate).toLocaleDateString('pt-BR')}`
-                              : endDate
-                              ? `Até ${new Date(endDate).toLocaleDateString('pt-BR')}`
-                              : 'Todos os registros'}
-                          </p>
+                      {/* Filter Selection */}
+                      <div>
+                        <Label className="flex items-center gap-2 mb-2">
+                          Filtrar por tipo
+                        </Label>
+                        <div className="flex gap-2 flex-wrap">
+                          <Button
+                            variant={exportFilter === 'all' ? 'default' : 'outline'}
+                            size="sm"
+                            onClick={() => setExportFilter('all')}
+                          >
+                            Todos
+                          </Button>
+                          <Button
+                            variant={exportFilter === 'critical' ? 'default' : 'outline'}
+                            size="sm"
+                            onClick={() => setExportFilter('critical')}
+                            className={exportFilter === 'critical' ? 'bg-red-600 hover:bg-red-700' : 'border-red-300 text-red-600 hover:bg-red-50'}
+                          >
+                            Apenas Críticos
+                          </Button>
+                          <Button
+                            variant={exportFilter === 'non-critical' ? 'default' : 'outline'}
+                            size="sm"
+                            onClick={() => setExportFilter('non-critical')}
+                            className={exportFilter === 'non-critical' ? 'bg-green-600 hover:bg-green-700' : 'border-green-300 text-green-600 hover:bg-green-50'}
+                          >
+                            Apenas Não Críticos
+                          </Button>
                         </div>
-                        <Button 
-                          onClick={exportToExcel}
-                          className="bg-green-600 hover:bg-green-700"
-                        >
-                          <Download className="h-4 w-4 mr-2" />
-                          Exportar
-                        </Button>
+                      </div>
+
+                      {/* Period info */}
+                      <div className="p-3 bg-gray-50 rounded-lg">
+                        <p className="text-sm text-gray-600">
+                          {startDate && endDate 
+                            ? `Período: ${new Date(startDate).toLocaleDateString('pt-BR')} até ${new Date(endDate).toLocaleDateString('pt-BR')}`
+                            : startDate
+                            ? `A partir de ${new Date(startDate).toLocaleDateString('pt-BR')}`
+                            : endDate
+                            ? `Até ${new Date(endDate).toLocaleDateString('pt-BR')}`
+                            : 'Todos os registros'}
+                          {' • '}
+                          Filtro: {exportFilter === 'all' ? 'Todos' : exportFilter === 'critical' ? 'Críticos' : 'Não Críticos'}
+                        </p>
+                      </div>
+
+                      {/* Export Buttons */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="flex items-center justify-between p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border border-green-200">
+                          <div>
+                            <p className="font-semibold text-gray-900 flex items-center gap-2">
+                              <FileSpreadsheet className="h-5 w-5 text-green-600" />
+                              Excel
+                            </p>
+                            <p className="text-xs text-gray-600">
+                              Planilhas separadas para críticos e não críticos
+                            </p>
+                          </div>
+                          <Button 
+                            onClick={handleExportExcel}
+                            disabled={isExporting}
+                            className="bg-green-600 hover:bg-green-700"
+                          >
+                            <Download className="h-4 w-4 mr-2" />
+                            Exportar
+                          </Button>
+                        </div>
+
+                        <div className="flex items-center justify-between p-4 bg-gradient-to-r from-red-50 to-orange-50 rounded-lg border border-red-200">
+                          <div>
+                            <p className="font-semibold text-gray-900 flex items-center gap-2">
+                              <FileDown className="h-5 w-5 text-red-600" />
+                              PDF
+                            </p>
+                            <p className="text-xs text-gray-600">
+                              Com logo, cores e formatação profissional
+                            </p>
+                          </div>
+                          <Button 
+                            onClick={handleExportPDF}
+                            disabled={isExporting}
+                            className="bg-red-600 hover:bg-red-700"
+                          >
+                            <Download className="h-4 w-4 mr-2" />
+                            Exportar
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </Card>
