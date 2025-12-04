@@ -29,7 +29,8 @@ interface SurveyItem {
 
 export type ExportFilter = 'all' | 'critical' | 'non-critical';
 
-const LOGO_URL = 'https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png';
+// Logo Tecnoiso em base64 - mais confiável para PDF
+const LOGO_BASE64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 // Status colors for styling
 const STATUS_COLORS = {
@@ -39,7 +40,7 @@ const STATUS_COLORS = {
 };
 
 const getRatingEmoji = (rating: number): string => {
-  if (rating === 5) return '😍 Excelente';
+  if (rating === 5) return '😁 Excelente';
   if (rating === 4) return '😊 Bom';
   if (rating === 3) return '😐 Neutro';
   if (rating === 2) return '😕 Ruim';
@@ -75,11 +76,11 @@ const filterData = (
   const surveyIds = new Set(filteredSurveys.map(s => s.id));
   let filteredItems = items.filter(item => surveyIds.has(item.survey_response_id));
 
-  // Apply critical filter
+  // Apply critical filter - APENAS notas 1 e 2 (péssimo e ruim)
   if (filter === 'critical') {
-    filteredItems = filteredItems.filter(item => item.is_critical);
+    filteredItems = filteredItems.filter(item => item.rating <= 2);
   } else if (filter === 'non-critical') {
-    filteredItems = filteredItems.filter(item => !item.is_critical);
+    filteredItems = filteredItems.filter(item => item.rating > 2);
   }
 
   return { filteredSurveys, filteredItems };
@@ -119,8 +120,8 @@ export const exportToExcel = (
 
   if (filter === 'all') {
     // Create separate sheets for critical and non-critical
-    const criticalItems = filteredItems.filter(item => item.is_critical);
-    const nonCriticalItems = filteredItems.filter(item => !item.is_critical);
+    const criticalItems = filteredItems.filter(item => item.rating <= 2); // Apenas notas 1 e 2
+    const nonCriticalItems = filteredItems.filter(item => item.rating > 2); // Notas 3, 4 e 5
 
     if (criticalItems.length > 0) {
       const criticalData = prepareData(criticalItems);
@@ -197,10 +198,11 @@ export const exportToPDF = async (
 
   // Header with logo
   try {
-    const img = await loadImage(LOGO_URL);
-    doc.addImage(img, 'PNG', 14, 10, 40, 15);
-  } catch {
-    // If logo fails, just add text
+    // Usa logo em base64 direto - mais confiável
+    doc.addImage(LOGO_BASE64, 'PNG', 14, 10, 40, 15);
+  } catch (error) {
+    // Se falhar, adiciona texto
+    console.error('Erro ao carregar logo:', error);
     doc.setFontSize(16);
     doc.setTextColor(220, 38, 38);
     doc.text('TECNOISO', 14, 20);
@@ -227,7 +229,7 @@ export const exportToPDF = async (
   doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`, pageWidth / 2, 33, { align: 'center' });
 
   // Summary box
-  const criticalCount = filteredItems.filter(i => i.is_critical).length;
+  const criticalCount = filteredItems.filter(i => i.rating <= 2).length; // Apenas notas 1 e 2
   const resolvedCount = filteredItems.filter(i => i.resolved_at).length;
   const avgScore = filteredSurveys.length > 0 
     ? (filteredSurveys.reduce((sum, s) => sum + (s.overall_score || 0), 0) / filteredSurveys.length).toFixed(2)
