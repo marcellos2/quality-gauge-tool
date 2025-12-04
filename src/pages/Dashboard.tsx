@@ -5,12 +5,23 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { LogOut, AlertCircle, Clock, CheckCircle2, BarChart3, Home, FileText, Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User, FileSpreadsheet, FileDown } from "lucide-react";
-import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { 
+  LogOut, AlertCircle, Clock, CheckCircle2, BarChart3, Home, FileText, 
+  Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User, 
+  FileSpreadsheet, FileDown, Search, Filter, Trash2, Users, Target,
+  PieChart as PieChartIcon, Activity
+} from "lucide-react";
+import { 
+  LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, 
+  CartesianGrid, Tooltip, Legend, ResponsiveContainer, RadialBarChart, RadialBar,
+  AreaChart, Area
+} from 'recharts';
 import { exportToExcel, exportToPDF, type ExportFilter } from "@/utils/exportUtils";
 
 interface SurveyResponse {
@@ -38,7 +49,18 @@ interface SurveyItem {
   created_at: string;
 }
 
-const COLORS = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6'];
+// Cores Tecnoiso
+const COLORS = {
+  red: '#e53935',
+  black: '#1a1a1a',
+  gray: '#666666',
+  lightGray: '#f5f5f5',
+  green: '#4caf50',
+  yellow: '#ff9800',
+  white: '#ffffff'
+};
+
+const CHART_COLORS = [COLORS.red, COLORS.black, COLORS.green, COLORS.yellow];
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -55,50 +77,38 @@ export default function Dashboard() {
   const [endDate, setEndDate] = useState("");
   const [exportFilter, setExportFilter] = useState<ExportFilter>('all');
   const [isExporting, setIsExporting] = useState(false);
+  
+  // Search and filter states
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [itemFilter, setItemFilter] = useState<string>("all");
+  
+  // Delete confirmation
+  const [surveyToDelete, setSurveyToDelete] = useState<SurveyResponse | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     checkAuth();
     fetchSurveys();
     fetchAllSurveyItems();
     
-    // Real-time subscription
     const channel = supabase
       .channel('survey-changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'survey_responses'
-        },
-        () => {
-          fetchSurveys();
-          fetchAllSurveyItems();
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'survey_items'
-        },
-        () => {
-          fetchAllSurveyItems();
-        }
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'survey_responses' }, () => {
+        fetchSurveys();
+        fetchAllSurveyItems();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'survey_items' }, () => {
+        fetchAllSurveyItems();
+      })
       .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return () => { supabase.removeChannel(channel); };
   }, []);
 
   const checkAuth = async () => {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      navigate("/auth");
-    }
+    if (!session) navigate("/auth");
   };
 
   const fetchSurveys = async () => {
@@ -136,6 +146,38 @@ export default function Dashboard() {
     setSurveyItems(items);
   };
 
+  const handleDeleteSurvey = async () => {
+    if (!surveyToDelete) return;
+    
+    setIsDeleting(true);
+    try {
+      // Delete survey items first
+      const { error: itemsError } = await supabase
+        .from("survey_items")
+        .delete()
+        .eq("survey_response_id", surveyToDelete.id);
+      
+      if (itemsError) throw itemsError;
+
+      // Then delete the survey response
+      const { error: surveyError } = await supabase
+        .from("survey_responses")
+        .delete()
+        .eq("id", surveyToDelete.id);
+      
+      if (surveyError) throw surveyError;
+
+      toast.success("Pesquisa excluída com sucesso!");
+      setSurveyToDelete(null);
+      fetchSurveys();
+      fetchAllSurveyItems();
+    } catch (error) {
+      console.error("Erro ao excluir:", error);
+      toast.error("Erro ao excluir pesquisa");
+    }
+    setIsDeleting(false);
+  };
+
   const handleResolveItem = async () => {
     if (!selectedItem || !resolutionNotes.trim()) {
       toast.error("Por favor, adicione notas de resolução");
@@ -156,7 +198,6 @@ export default function Dashboard() {
       return;
     }
 
-    // Atualizar lista local
     const updatedItems = surveyItems.map(item => 
       item.id === selectedItem.id 
         ? { ...item, resolved_at: new Date().toISOString(), resolution_notes: resolutionNotes }
@@ -164,21 +205,20 @@ export default function Dashboard() {
     );
     setSurveyItems(updatedItems);
 
-    // Atualizar allSurveyItems também
     setAllSurveyItems(prev => prev.map(item =>
       item.id === selectedItem.id
         ? { ...item, resolved_at: new Date().toISOString(), resolution_notes: resolutionNotes }
         : item
     ));
 
-    // Verificar se todos os itens críticos foram resolvidos para atualizar status da pesquisa
     const surveyCriticalItems = allSurveyItems.filter(item => 
       item.survey_response_id === selectedSurvey?.id && item.is_critical
     );
     
-    const allCriticalResolved = surveyCriticalItems.every(item => item.resolved_at !== null);
+    const allCriticalResolved = surveyCriticalItems.every(item => 
+      item.id === selectedItem.id || item.resolved_at !== null
+    );
 
-    // Se todos os críticos foram resolvidos, atualizar status para "resolved"
     if (allCriticalResolved && selectedSurvey) {
       const { error: statusError } = await supabase
         .from("survey_responses")
@@ -193,15 +233,20 @@ export default function Dashboard() {
 
     toast.success("Item resolvido com sucesso!");
     
-    // Enviar email de resolução
-    await supabase.functions.invoke("send-resolution-email", {
-      body: {
-        clientEmail: selectedSurvey?.client_email,
-        clientName: selectedSurvey?.client_name,
-        questionText: selectedItem.question_text,
-        resolutionNotes,
-      },
-    });
+    // Send resolution email
+    try {
+      await supabase.functions.invoke("send-resolution-email", {
+        body: {
+          clientEmail: selectedSurvey?.client_email,
+          clientName: selectedSurvey?.client_name,
+          questionText: selectedItem.question_text,
+          resolutionNotes,
+        },
+      });
+      toast.success("Email de resolução enviado!");
+    } catch (emailError) {
+      console.error("Erro ao enviar email:", emailError);
+    }
 
     setSelectedItem(null);
     setResolutionNotes("");
@@ -212,82 +257,63 @@ export default function Dashboard() {
     navigate("/auth");
   };
 
-  // Agrupar surveys por cliente para mostrar na aba "Resolvidas"
-  const getGroupedSurveys = () => {
-    const grouped: Record<string, SurveyResponse & { items: SurveyItem[] }> = {};
-    
-    surveys.forEach(survey => {
-      const key = `${survey.client_name}-${survey.company}`;
-      if (!grouped[key]) {
-        grouped[key] = {
-          ...survey,
-          items: allSurveyItems.filter(item => item.survey_response_id === survey.id)
-        };
-      } else {
-        // Se já existe, adiciona os itens
-        const existingItems = grouped[key].items;
-        const newItems = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-        grouped[key].items = [...existingItems, ...newItems];
-      }
+  // Filter surveys based on search and filters
+  const getFilteredSurveys = () => {
+    return surveys.filter(survey => {
+      const matchesSearch = searchTerm === "" || 
+        survey.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        survey.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        survey.client_email.toLowerCase().includes(searchTerm.toLowerCase());
+      
+      const matchesStatus = statusFilter === "all" ||
+        (statusFilter === "critical" && survey.has_critical_issues) ||
+        (statusFilter === "pending" && survey.status === "pending") ||
+        (statusFilter === "resolved" && survey.status === "resolved");
+      
+      return matchesSearch && matchesStatus;
     });
-    
-    return Object.values(grouped);
+  };
+
+  // Filter items within a survey
+  const getFilteredSurveyItems = () => {
+    return surveyItems.filter(item => {
+      if (itemFilter === "all") return true;
+      if (itemFilter === "critical") return item.is_critical && !item.resolved_at;
+      if (itemFilter === "resolved") return item.resolved_at !== null;
+      if (itemFilter === "pending") return !item.resolved_at;
+      return true;
+    });
   };
 
   const getCriticalSurveys = () => surveys.filter(s => s.has_critical_issues);
   const getPendingSurveys = () => surveys.filter(s => s.status === "pending");
   
-  // Nova lógica: agrupar itens resolvidos por cliente
-  const getResolvedItemsByClient = () => {
-    const grouped: Record<string, { 
-      clientName: string; 
-      company: string; 
-      clientEmail: string;
-      items: SurveyItem[]; 
-    }> = {};
-    
-    allSurveyItems.filter(item => item.resolved_at !== null).forEach(item => {
-      const survey = surveys.find(s => s.id === item.survey_response_id);
-      if (!survey) return;
-      
-      const key = `${survey.client_name}-${survey.company}`;
-      if (!grouped[key]) {
-        grouped[key] = {
-          clientName: survey.client_name,
-          company: survey.company,
-          clientEmail: survey.client_email,
-          items: []
-        };
-      }
-      grouped[key].items.push(item);
-    });
-    
-    return Object.values(grouped);
+  // Total de clientes únicos (não total de pontos)
+  const getTotalClients = () => {
+    const uniqueClients = new Set(surveys.map(s => `${s.client_name}-${s.company}`));
+    return uniqueClients.size;
   };
 
-  // Manter função antiga para compatibilidade com cards de estatísticas
   const getResolvedSurveys = () => {
-    const grouped = getGroupedSurveys();
-    return grouped.filter(group => 
-      group.items.filter(item => item.is_critical).every(item => item.resolved_at !== null)
-    );
+    return surveys.filter(survey => {
+      const surveyItems = allSurveyItems.filter(item => item.survey_response_id === survey.id);
+      const criticalItems = surveyItems.filter(item => item.is_critical);
+      return criticalItems.length === 0 || criticalItems.every(item => item.resolved_at !== null);
+    });
   };
 
-  // ========== CÁLCULOS REAIS DOS GRÁFICOS ==========
+  // ========== CÁLCULOS DOS GRÁFICOS ==========
   
-  // 1. Tendência de Satisfação Mensal (últimos 6 meses)
   const getSatisfactionTrend = () => {
     const monthsData: Record<string, { total: number; count: number }> = {};
     const now = new Date();
     
-    // Inicializar últimos 6 meses
     for (let i = 5; i >= 0; i--) {
       const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const monthKey = date.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
       monthsData[monthKey] = { total: 0, count: 0 };
     }
 
-    // Calcular médias por mês
     surveys.forEach(survey => {
       const surveyDate = new Date(survey.created_at);
       const monthKey = surveyDate.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
@@ -302,11 +328,11 @@ export default function Dashboard() {
       mes: month.charAt(0).toUpperCase() + month.slice(1),
       nota: monthsData[month].count > 0 
         ? parseFloat((monthsData[month].total / monthsData[month].count).toFixed(2))
-        : 0
+        : 0,
+      pesquisas: monthsData[month].count
     }));
   };
 
-  // 2. Desempenho por Departamento (baseado nas perguntas)
   const getDepartmentScores = () => {
     const departments: Record<string, { total: number; count: number; keywords: string[] }> = {
       'Comercial': { total: 0, count: 0, keywords: ['comercial', 'e-mail', 'e-mails'] },
@@ -341,17 +367,34 @@ export default function Dashboard() {
       .sort((a, b) => b.nota - a.nota);
   };
 
-  // 3. Distribuição de Status
+  const getRatingDistribution = () => {
+    const distribution = { pessimo: 0, ruim: 0, regular: 0, bom: 0, excelente: 0 };
+    
+    allSurveyItems.forEach(item => {
+      if (item.rating === 1) distribution.pessimo++;
+      else if (item.rating === 2) distribution.ruim++;
+      else if (item.rating === 3) distribution.regular++;
+      else if (item.rating === 4) distribution.bom++;
+      else if (item.rating === 5) distribution.excelente++;
+    });
+
+    return [
+      { name: 'Péssimo (1)', value: distribution.pessimo, color: COLORS.red },
+      { name: 'Ruim (2)', value: distribution.ruim, color: '#ff5722' },
+      { name: 'Regular (3)', value: distribution.regular, color: COLORS.yellow },
+      { name: 'Bom (4)', value: distribution.bom, color: '#8bc34a' },
+      { name: 'Excelente (5)', value: distribution.excelente, color: COLORS.green }
+    ].filter(item => item.value > 0);
+  };
+
   const getStatusData = () => [
-    { name: 'Críticas', value: getCriticalSurveys().length },
-    { name: 'Pendentes', value: getPendingSurveys().length },
-    { name: 'Resolvidas', value: getResolvedSurveys().length }
+    { name: 'Críticas', value: getCriticalSurveys().length, fill: COLORS.red },
+    { name: 'Pendentes', value: getPendingSurveys().length - getCriticalSurveys().length, fill: COLORS.yellow },
+    { name: 'Resolvidas', value: getResolvedSurveys().length, fill: COLORS.green }
   ].filter(item => item.value > 0);
 
-  // 4. Tempo Médio de Resolução (em dias)
   const getAverageResolutionTime = () => {
     const resolvedItems = allSurveyItems.filter(item => item.resolved_at && item.is_critical);
-    
     if (resolvedItems.length === 0) return "0.0";
 
     const totalDays = resolvedItems.reduce((sum, item) => {
@@ -364,22 +407,19 @@ export default function Dashboard() {
     return (totalDays / resolvedItems.length).toFixed(1);
   };
 
-  // 5. Nota Média Geral
   const getOverallAverageScore = () => {
     if (surveys.length === 0) return "0.0";
     const total = surveys.reduce((sum, s) => sum + (s.overall_score || 0), 0);
     return (total / surveys.length).toFixed(1);
   };
 
-  // 6. Taxa de Resolução
   const getResolutionRate = () => {
     const totalCriticalItems = allSurveyItems.filter(i => i.is_critical).length;
-    if (totalCriticalItems === 0) return "0.0";
+    if (totalCriticalItems === 0) return "100.0";
     const resolvedCriticalItems = allSurveyItems.filter(i => i.is_critical && i.resolved_at).length;
     return ((resolvedCriticalItems / totalCriticalItems) * 100).toFixed(1);
   };
 
-  // Funções de exportação
   const handleExportExcel = () => {
     setIsExporting(true);
     try {
@@ -407,6 +447,9 @@ export default function Dashboard() {
   const satisfactionTrend = getSatisfactionTrend();
   const departmentScores = getDepartmentScores();
   const statusData = getStatusData();
+  const ratingDistribution = getRatingDistribution();
+  const filteredSurveys = getFilteredSurveys();
+  const filteredSurveyItems = getFilteredSurveyItems();
 
   const getDeadlineColor = (deadline: string) => {
     const daysLeft = Math.ceil((new Date(deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
@@ -416,69 +459,54 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex">
-      {/* Sidebar */}
-      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-white border-r transition-all duration-300 flex flex-col shadow-lg`}>
-        <div className="p-4 border-b flex items-center justify-between">
+    <div className="min-h-screen bg-muted flex">
+      {/* Sidebar - Professional Dark Theme */}
+      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-secondary text-secondary-foreground transition-all duration-300 flex flex-col`}>
+        <div className="p-4 border-b border-sidebar-border flex items-center justify-between">
           {sidebarOpen && (
             <img 
               src="https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png" 
               alt="Tecnoiso" 
-              className="h-12 object-contain"
+              className="h-10 object-contain"
             />
           )}
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="ml-auto hover:bg-gray-100"
+            className="ml-auto text-secondary-foreground hover:bg-sidebar-accent"
           >
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
         </div>
 
         <nav className="flex-1 p-4 space-y-2">
-          <Button
-            variant={activeTab === "overview" ? "default" : "ghost"}
-            className="w-full justify-start"
-            onClick={() => setActiveTab("overview")}
-          >
-            <Home className="h-5 w-5 mr-3" />
-            {sidebarOpen && "Visão Geral"}
-          </Button>
-
-          <Button
-            variant={activeTab === "surveys" ? "default" : "ghost"}
-            className="w-full justify-start"
-            onClick={() => setActiveTab("surveys")}
-          >
-            <FileText className="h-5 w-5 mr-3" />
-            {sidebarOpen && "Pesquisas"}
-          </Button>
-
-          <Button
-            variant={activeTab === "analytics" ? "default" : "ghost"}
-            className="w-full justify-start"
-            onClick={() => setActiveTab("analytics")}
-          >
-            <BarChart3 className="h-5 w-5 mr-3" />
-            {sidebarOpen && "Análises"}
-          </Button>
-
-          <Button
-            variant={activeTab === "settings" ? "default" : "ghost"}
-            className="w-full justify-start"
-            onClick={() => setActiveTab("settings")}
-          >
-            <Settings className="h-5 w-5 mr-3" />
-            {sidebarOpen && "Configurações"}
-          </Button>
+          {[
+            { id: "overview", icon: Home, label: "Visão Geral" },
+            { id: "surveys", icon: FileText, label: "Pesquisas" },
+            { id: "analytics", icon: BarChart3, label: "Análises" },
+            { id: "settings", icon: Settings, label: "Configurações" }
+          ].map(item => (
+            <Button
+              key={item.id}
+              variant="ghost"
+              className={`w-full justify-start ${
+                activeTab === item.id 
+                  ? 'bg-primary text-primary-foreground hover:bg-primary/90' 
+                  : 'text-secondary-foreground hover:bg-sidebar-accent'
+              }`}
+              onClick={() => setActiveTab(item.id)}
+            >
+              <item.icon className="h-5 w-5 mr-3" />
+              {sidebarOpen && item.label}
+            </Button>
+          ))}
         </nav>
 
-        <div className="p-4 border-t">
+        <div className="p-4 border-t border-sidebar-border">
           <Button
-            variant="outline"
-            className="w-full justify-start text-red-600 hover:bg-red-50 hover:text-red-700"
+            variant="ghost"
+            className="w-full justify-start text-red-400 hover:text-red-300 hover:bg-red-950"
             onClick={handleLogout}
           >
             <LogOut className="h-5 w-5 mr-3" />
@@ -490,7 +518,7 @@ export default function Dashboard() {
       {/* Main Content */}
       <main className="flex-1 overflow-auto">
         {/* Header */}
-        <header className="bg-white border-b sticky top-0 z-40 shadow-sm">
+        <header className="bg-card border-b sticky top-0 z-40">
           <div className="px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Button
@@ -502,25 +530,16 @@ export default function Dashboard() {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
-                <h1 className="text-2xl font-bold bg-gradient-to-r from-red-600 to-red-400 bg-clip-text text-transparent">
+                <h1 className="text-2xl font-bold text-foreground">
                   Painel da Qualidade
                 </h1>
-                <p className="text-sm text-gray-500">Sistema de Gestão de Satisfação - TecnoISO</p>
+                <p className="text-sm text-muted-foreground">Sistema de Gestão de Satisfação</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <div className="text-sm text-gray-500 hidden md:block">
+              <div className="text-sm text-muted-foreground hidden md:block">
                 {new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate("/")}
-                className="flex items-center gap-2"
-              >
-                <Home className="h-4 w-4" />
-                Início
-              </Button>
             </div>
           </div>
         </header>
@@ -529,8 +548,8 @@ export default function Dashboard() {
           {loading ? (
             <div className="flex items-center justify-center h-96">
               <div className="text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mx-auto mb-4"></div>
-                <p className="text-gray-600">Carregando dados...</p>
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+                <p className="text-muted-foreground">Carregando dados...</p>
               </div>
             </div>
           ) : (
@@ -538,140 +557,128 @@ export default function Dashboard() {
               {/* Overview Tab */}
               {activeTab === "overview" && (
                 <div className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                    <Card className="p-6 hover:shadow-lg transition-all duration-300 border-l-4 border-l-red-500 bg-gradient-to-br from-white to-red-50">
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 rounded-full bg-red-100">
-                          <AlertCircle className="w-10 h-10 text-red-600" />
+                  <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                    <Card className="p-5 border-l-4 border-l-primary bg-card">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-primary/10">
+                          <AlertCircle className="w-6 h-6 text-primary" />
                         </div>
                         <div>
-                          <p className="text-sm text-gray-600 font-medium">Críticas</p>
-                          <p className="text-4xl font-bold text-red-600">
-                            {getCriticalSurveys().length}
-                          </p>
+                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Críticas</p>
+                          <p className="text-2xl font-bold text-primary">{getCriticalSurveys().length}</p>
                         </div>
                       </div>
                     </Card>
 
-                    <Card className="p-6 hover:shadow-lg transition-all duration-300 border-l-4 border-l-yellow-500 bg-gradient-to-br from-white to-yellow-50">
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 rounded-full bg-yellow-100">
-                          <Clock className="w-10 h-10 text-yellow-600" />
+                    <Card className="p-5 border-l-4 border-l-yellow-500 bg-card">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-yellow-500/10">
+                          <Clock className="w-6 h-6 text-yellow-600" />
                         </div>
                         <div>
-                          <p className="text-sm text-gray-600 font-medium">Pendentes</p>
-                          <p className="text-4xl font-bold text-yellow-600">
-                            {getPendingSurveys().length}
-                          </p>
+                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Pendentes</p>
+                          <p className="text-2xl font-bold text-yellow-600">{getPendingSurveys().length}</p>
                         </div>
                       </div>
                     </Card>
 
-                    <Card className="p-6 hover:shadow-lg transition-all duration-300 border-l-4 border-l-green-500 bg-gradient-to-br from-white to-green-50">
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 rounded-full bg-green-100">
-                          <CheckCircle2 className="w-10 h-10 text-green-600" />
+                    <Card className="p-5 border-l-4 border-l-green-500 bg-card">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-green-500/10">
+                          <CheckCircle2 className="w-6 h-6 text-green-600" />
                         </div>
                         <div>
-                          <p className="text-sm text-gray-600 font-medium">Resolvidas</p>
-                          <p className="text-4xl font-bold text-green-600">
-                            {getResolvedSurveys().length}
-                          </p>
+                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Resolvidas</p>
+                          <p className="text-2xl font-bold text-green-600">{getResolvedSurveys().length}</p>
                         </div>
                       </div>
                     </Card>
 
-                    <Card className="p-6 hover:shadow-lg transition-all duration-300 border-l-4 border-l-blue-500 bg-gradient-to-br from-white to-blue-50">
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 rounded-full bg-blue-100">
-                          <TrendingUp className="w-10 h-10 text-blue-600" />
+                    <Card className="p-5 border-l-4 border-l-secondary bg-card">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-secondary/10">
+                          <Users className="w-6 h-6 text-secondary-foreground" />
                         </div>
                         <div>
-                          <p className="text-sm text-gray-600 font-medium">Satisfação</p>
-                          <p className="text-4xl font-bold text-blue-600">
-                            {getOverallAverageScore()}
-                          </p>
-                          <p className="text-xs text-gray-500">de 5.0</p>
+                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Clientes</p>
+                          <p className="text-2xl font-bold text-foreground">{getTotalClients()}</p>
+                        </div>
+                      </div>
+                    </Card>
+
+                    <Card className="p-5 border-l-4 border-l-blue-500 bg-card">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-blue-500/10">
+                          <TrendingUp className="w-6 h-6 text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Satisfação</p>
+                          <p className="text-2xl font-bold text-blue-600">{getOverallAverageScore()}<span className="text-sm font-normal">/5</span></p>
                         </div>
                       </div>
                     </Card>
                   </div>
 
-                  {satisfactionTrend.some(d => d.nota > 0) || departmentScores.length > 0 ? (
+                  {surveys.length > 0 && (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                       <Card className="p-6">
-                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                          📈 Tendência de Satisfação
+                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
+                          <Activity className="h-5 w-5 text-primary" />
+                          Tendência de Satisfação
                         </h3>
-                        {satisfactionTrend.some(d => d.nota > 0) ? (
-                          <ResponsiveContainer width="100%" height={250}>
-                            <LineChart data={satisfactionTrend}>
-                              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                              <XAxis dataKey="mes" stroke="#6b7280" />
-                              <YAxis domain={[0, 5]} stroke="#6b7280" />
-                              <Tooltip 
-                                contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
-                              />
-                              <Legend />
-                              <Line 
-                                type="monotone" 
-                                dataKey="nota" 
-                                stroke="#ef4444" 
-                                strokeWidth={3} 
-                                name="Nota Média"
-                                dot={{ fill: '#ef4444', r: 5 }}
-                                activeDot={{ r: 7 }}
-                              />
-                            </LineChart>
-                          </ResponsiveContainer>
-                        ) : (
-                          <div className="h-64 flex items-center justify-center text-gray-400">
-                            Sem dados suficientes
-                          </div>
-                        )}
+                        <ResponsiveContainer width="100%" height={250}>
+                          <AreaChart data={satisfactionTrend}>
+                            <defs>
+                              <linearGradient id="colorNota" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor={COLORS.red} stopOpacity={0.3}/>
+                                <stop offset="95%" stopColor={COLORS.red} stopOpacity={0}/>
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="mes" stroke="#666" />
+                            <YAxis domain={[0, 5]} stroke="#666" />
+                            <Tooltip 
+                              contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
+                            />
+                            <Area 
+                              type="monotone" 
+                              dataKey="nota" 
+                              stroke={COLORS.red}
+                              strokeWidth={2}
+                              fillOpacity={1} 
+                              fill="url(#colorNota)" 
+                              name="Nota Média"
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
                       </Card>
 
                       <Card className="p-6">
-                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                          🎯 Distribuição de Status
+                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
+                          <PieChartIcon className="h-5 w-5 text-primary" />
+                          Distribuição de Status
                         </h3>
-                        {statusData.length > 0 ? (
-                          <ResponsiveContainer width="100%" height={250}>
-                            <PieChart>
-                              <Pie
-                                data={statusData}
-                                cx="50%"
-                                cy="50%"
-                                labelLine={false}
-                                label={(entry) => `${entry.name}: ${entry.value}`}
-                                outerRadius={80}
-                                fill="#8884d8"
-                                dataKey="value"
-                              >
-                                {statusData.map((entry, index) => (
-                                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                ))}
-                              </Pie>
-                              <Tooltip />
-                            </PieChart>
-                          </ResponsiveContainer>
-                        ) : (
-                          <div className="h-64 flex items-center justify-center text-gray-400">
-                            Nenhuma pesquisa registrada
-                          </div>
-                        )}
+                        <ResponsiveContainer width="100%" height={250}>
+                          <PieChart>
+                            <Pie
+                              data={statusData}
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={60}
+                              outerRadius={90}
+                              paddingAngle={5}
+                              dataKey="value"
+                              label={({ name, value }) => `${name}: ${value}`}
+                            >
+                              {statusData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={entry.fill} />
+                              ))}
+                            </Pie>
+                            <Tooltip />
+                          </PieChart>
+                        </ResponsiveContainer>
                       </Card>
                     </div>
-                  ) : (
-                    <Card className="p-12 text-center">
-                      <BarChart3 className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-                      <h3 className="text-xl font-semibold text-gray-600 mb-2">
-                        Aguardando Dados
-                      </h3>
-                      <p className="text-gray-500">
-                        Os gráficos aparecerão assim que houver pesquisas respondidas
-                      </p>
-                    </Card>
                   )}
                 </div>
               )}
@@ -679,165 +686,201 @@ export default function Dashboard() {
               {/* Surveys Tab */}
               {activeTab === "surveys" && (
                 <div className="space-y-6">
-                  <Tabs defaultValue="all" className="space-y-6">
-                    <TabsList className="bg-white p-1 shadow-sm">
-                      <TabsTrigger value="all">Todas ({surveys.length})</TabsTrigger>
-                      <TabsTrigger value="critical">Críticas ({getCriticalSurveys().length})</TabsTrigger>
-                      <TabsTrigger value="pending">Pendentes ({getPendingSurveys().length})</TabsTrigger>
-                      <TabsTrigger value="resolved">Resolvidas ({getResolvedSurveys().length})</TabsTrigger>
-                    </TabsList>
+                  {/* Search and Filters */}
+                  <Card className="p-4">
+                    <div className="flex flex-col md:flex-row gap-4">
+                      <div className="flex-1 relative">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          placeholder="Buscar por cliente, empresa ou email..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-10"
+                        />
+                      </div>
+                      <Select value={statusFilter} onValueChange={setStatusFilter}>
+                        <SelectTrigger className="w-full md:w-48">
+                          <Filter className="h-4 w-4 mr-2" />
+                          <SelectValue placeholder="Filtrar por status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">Todos</SelectItem>
+                          <SelectItem value="critical">Críticos</SelectItem>
+                          <SelectItem value="pending">Pendentes</SelectItem>
+                          <SelectItem value="resolved">Resolvidos</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </Card>
 
-                    <TabsContent value="all" className="space-y-4">
-                      {surveys.length > 0 ? (
-                        surveys.map((survey) => (
-                          <SurveyCard key={survey.id} survey={survey} onView={handleViewSurvey} />
-                        ))
-                      ) : (
-                        <Card className="p-12 text-center">
-                          <FileText className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-                          <p className="text-gray-600">Nenhuma pesquisa registrada ainda</p>
-                        </Card>
-                      )}
-                    </TabsContent>
+                  {/* Results count */}
+                  <div className="text-sm text-muted-foreground">
+                    Mostrando {filteredSurveys.length} de {surveys.length} pesquisas
+                  </div>
 
-                    <TabsContent value="critical" className="space-y-4">
-                      {getCriticalSurveys().length > 0 ? (
-                        getCriticalSurveys().map((survey) => (
-                          <SurveyCard key={survey.id} survey={survey} onView={handleViewSurvey} />
-                        ))
-                      ) : (
-                        <Card className="p-8 text-center">
-                          <CheckCircle2 className="w-16 h-16 mx-auto text-green-500 mb-4" />
-                          <p className="text-gray-600">Nenhuma pesquisa crítica no momento!</p>
-                        </Card>
-                      )}
-                    </TabsContent>
+                  {/* Survey List */}
+                  <div className="space-y-4">
+                    {filteredSurveys.length > 0 ? (
+                      filteredSurveys.map((survey) => (
+                        <Card key={survey.id} className="p-5 hover:shadow-md transition-all bg-card">
+                          <div className="flex justify-between items-start">
+                            <div className="space-y-2 flex-1 cursor-pointer" onClick={() => handleViewSurvey(survey)}>
+                              <div className="flex items-center gap-3 flex-wrap">
+                                <h3 className="text-lg font-semibold text-foreground">{survey.client_name}</h3>
+                                {survey.has_critical_issues && (
+                                  <Badge className="bg-primary text-primary-foreground">⚠ Crítico</Badge>
+                                )}
+                                <Badge
+                                  variant="outline"
+                                  className={
+                                    survey.status === "resolved"
+                                      ? "bg-green-100 text-green-800 border-green-300"
+                                      : survey.status === "in_progress"
+                                      ? "bg-yellow-100 text-yellow-800 border-yellow-300"
+                                      : "bg-gray-100 text-gray-800 border-gray-300"
+                                  }
+                                >
+                                  {survey.status === "resolved" ? "✓ Resolvido" : survey.status === "in_progress" ? "Em Progresso" : "Pendente"}
+                                </Badge>
+                              </div>
 
-                    <TabsContent value="pending" className="space-y-4">
-                      {getPendingSurveys().length > 0 ? (
-                        getPendingSurveys().map((survey) => (
-                          <SurveyCard key={survey.id} survey={survey} onView={handleViewSurvey} />
-                        ))
-                      ) : (
-                        <Card className="p-8 text-center">
-                          <CheckCircle2 className="w-16 h-16 mx-auto text-green-500 mb-4" />
-                          <p className="text-gray-600">Todas as pesquisas foram processadas!</p>
-                        </Card>
-                      )}
-                    </TabsContent>
+                              <div className="text-sm text-muted-foreground space-y-1">
+                                <p>🏢 {survey.company}</p>
+                                <p>📧 {survey.client_email}</p>
+                                <p>📅 {new Date(survey.created_at).toLocaleDateString('pt-BR')}</p>
+                              </div>
 
-                     <TabsContent value="resolved" className="space-y-4">
-                      {getResolvedItemsByClient().length > 0 ? (
-                        getResolvedItemsByClient().map((clientGroup) => (
-                          <Card key={`${clientGroup.clientName}-${clientGroup.company}`} className="p-6 hover:shadow-lg transition-all">
-                            <div className="flex items-start justify-between mb-4">
-                              <div className="flex items-center gap-3">
-                                <div className="p-2 bg-green-100 rounded-full">
-                                  <User className="h-5 w-5 text-green-600" />
-                                </div>
-                                <div>
-                                  <h3 className="text-lg font-bold text-gray-900">{clientGroup.clientName}</h3>
-                                  <p className="text-sm text-gray-600">{clientGroup.company}</p>
-                                  <p className="text-xs text-gray-500">{clientGroup.clientEmail}</p>
+                              <div className="flex items-center gap-4 mt-2">
+                                <div className="flex items-center gap-2">
+                                  <div className="bg-muted rounded-full h-2 w-24">
+                                    <div 
+                                      className="bg-primary rounded-full h-2 transition-all" 
+                                      style={{ width: `${((survey.overall_score || 0) / 5) * 100}%` }}
+                                    />
+                                  </div>
+                                  <span className="text-sm font-medium">{survey.overall_score?.toFixed(1)}/5</span>
                                 </div>
                               </div>
-                              <Badge className="bg-green-100 text-green-800 border-green-200">
-                                {clientGroup.items.length} {clientGroup.items.length === 1 ? 'item resolvido' : 'itens resolvidos'}
-                              </Badge>
                             </div>
-                            
-                            <div className="space-y-2">
-                              {clientGroup.items.map((item) => (
-                                <div key={item.id} className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-100">
-                                  <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0" />
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-medium text-gray-900 truncate">{item.question_text}</p>
-                                    <div className="flex items-center gap-2 mt-1">
-                                      <span className="text-xs text-gray-600">
-                                        Nota: {item.rating}/5
-                                      </span>
-                                      <span className="text-xs text-gray-400">•</span>
-                                      <span className="text-xs text-gray-600">
-                                        Resolvido em: {new Date(item.resolved_at!).toLocaleDateString('pt-BR')}
-                                      </span>
-                                    </div>
-                                    {item.resolution_notes && (
-                                      <p className="text-xs text-gray-600 mt-1 italic">
-                                        "{item.resolution_notes.substring(0, 100)}{item.resolution_notes.length > 100 ? '...' : ''}"
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </Card>
-                        ))
-                      ) : (
-                        <Card className="p-8 text-center">
-                          <Clock className="w-16 h-16 mx-auto text-yellow-500 mb-4" />
-                          <p className="text-gray-600">Nenhum item resolvido ainda.</p>
+
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSurveyToDelete(survey);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </Card>
-                      )}
-                    </TabsContent>
-                  </Tabs>
+                      ))
+                    ) : (
+                      <Card className="p-12 text-center">
+                        <FileText className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+                        <p className="text-muted-foreground">Nenhuma pesquisa encontrada</p>
+                      </Card>
+                    )}
+                  </div>
                 </div>
               )}
 
               {/* Analytics Tab */}
               {activeTab === "analytics" && (
                 <div className="space-y-6">
-                  {departmentScores.length > 0 ? (
+                  {/* KPIs Row */}
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <Card className="p-5 bg-card">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wide">Taxa de Resolução</p>
+                          <p className="text-3xl font-bold text-green-600">{getResolutionRate()}%</p>
+                        </div>
+                        <Target className="h-8 w-8 text-green-600" />
+                      </div>
+                    </Card>
+
+                    <Card className="p-5 bg-card">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wide">Tempo Médio Resolução</p>
+                          <p className="text-3xl font-bold text-blue-600">{getAverageResolutionTime()}<span className="text-sm font-normal"> dias</span></p>
+                        </div>
+                        <Clock className="h-8 w-8 text-blue-600" />
+                      </div>
+                    </Card>
+
+                    <Card className="p-5 bg-card">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wide">Total Avaliações</p>
+                          <p className="text-3xl font-bold text-foreground">{allSurveyItems.length}</p>
+                        </div>
+                        <BarChart3 className="h-8 w-8 text-muted-foreground" />
+                      </div>
+                    </Card>
+
+                    <Card className="p-5 bg-card">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-xs text-muted-foreground uppercase tracking-wide">Críticos Pendentes</p>
+                          <p className="text-3xl font-bold text-primary">
+                            {allSurveyItems.filter(i => i.is_critical && !i.resolved_at).length}
+                          </p>
+                        </div>
+                        <AlertCircle className="h-8 w-8 text-primary" />
+                      </div>
+                    </Card>
+                  </div>
+
+                  {departmentScores.length > 0 && (
                     <>
+                      {/* Department Performance */}
                       <Card className="p-6">
-                        <h3 className="text-xl font-semibold mb-4">📊 Desempenho por Departamento</h3>
-                        <ResponsiveContainer width="100%" height={400}>
-                          <BarChart data={departmentScores}>
+                        <h3 className="text-xl font-semibold mb-4 text-foreground">Desempenho por Departamento</h3>
+                        <ResponsiveContainer width="100%" height={350}>
+                          <BarChart data={departmentScores} layout="vertical">
                             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                            <XAxis dataKey="departamento" stroke="#6b7280" />
-                            <YAxis domain={[0, 5]} stroke="#6b7280" />
+                            <XAxis type="number" domain={[0, 5]} stroke="#666" />
+                            <YAxis dataKey="departamento" type="category" width={100} stroke="#666" />
                             <Tooltip 
                               contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
                               formatter={(value: number) => [value.toFixed(2), "Nota"]}
                             />
-                            <Legend />
-                            <Bar dataKey="nota" fill="#ef4444" name="Nota Média" radius={[8, 8, 0, 0]} />
+                            <Bar dataKey="nota" fill={COLORS.red} radius={[0, 4, 4, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
                       </Card>
 
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <Card className="p-6">
-                          <h3 className="text-lg font-semibold mb-2">Taxa de Resolução</h3>
-                          <p className="text-4xl font-bold text-green-600">
-                            {getResolutionRate()}%
-                          </p>
-                          <p className="text-sm text-gray-600 mt-2">
-                            {getResolvedSurveys().length} de {surveys.length} resolvidas
-                          </p>
-                        </Card>
-
-                        <Card className="p-6">
-                          <h3 className="text-lg font-semibold mb-2">Tempo Médio de Resposta</h3>
-                          <p className="text-4xl font-bold text-blue-600">{getAverageResolutionTime()} dias</p>
-                          <p className="text-sm text-gray-600 mt-2">Meta: 3 dias para críticos</p>
-                        </Card>
-
-                        <Card className="p-6">
-                          <h3 className="text-lg font-semibold mb-2">Satisfação Geral</h3>
-                          <p className="text-4xl font-bold text-purple-600">{getOverallAverageScore()}</p>
-                          <p className="text-sm text-gray-600 mt-2">Média de {surveys.length} pesquisas</p>
-                        </Card>
-                      </div>
+                      {/* Rating Distribution */}
+                      <Card className="p-6">
+                        <h3 className="text-xl font-semibold mb-4 text-foreground">Distribuição de Notas</h3>
+                        <ResponsiveContainer width="100%" height={300}>
+                          <BarChart data={ratingDistribution}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="name" stroke="#666" />
+                            <YAxis stroke="#666" />
+                            <Tooltip 
+                              contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
+                            />
+                            <Bar dataKey="value" name="Quantidade">
+                              {ratingDistribution.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={entry.color} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </Card>
                     </>
-                  ) : (
+                  )}
+
+                  {departmentScores.length === 0 && (
                     <Card className="p-12 text-center">
-                      <BarChart3 className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-                      <h3 className="text-xl font-semibold text-gray-600 mb-2">
-                        Aguardando Dados
-                      </h3>
-                      <p className="text-gray-500">
-                        As análises aparecerão assim que houver pesquisas respondidas
-                      </p>
+                      <BarChart3 className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+                      <h3 className="text-xl font-semibold text-muted-foreground mb-2">Aguardando Dados</h3>
+                      <p className="text-muted-foreground">As análises aparecerão assim que houver pesquisas respondidas</p>
                     </Card>
                   )}
                 </div>
@@ -847,7 +890,7 @@ export default function Dashboard() {
               {activeTab === "settings" && (
                 <div className="space-y-6">
                   <Card className="p-6">
-                    <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
+                    <h3 className="text-xl font-semibold mb-6 flex items-center gap-2 text-foreground">
                       <Download className="h-5 w-5" />
                       Exportar Relatórios
                     </h3>
@@ -859,12 +902,11 @@ export default function Dashboard() {
                             <Calendar className="h-4 w-4" />
                             Data Inicial
                           </Label>
-                          <input
+                          <Input
                             id="startDate"
                             type="date"
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
                           />
                         </div>
                         
@@ -873,21 +915,17 @@ export default function Dashboard() {
                             <Calendar className="h-4 w-4" />
                             Data Final
                           </Label>
-                          <input
+                          <Input
                             id="endDate"
                             type="date"
                             value={endDate}
                             onChange={(e) => setEndDate(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
                           />
                         </div>
                       </div>
 
-                      {/* Filter Selection */}
                       <div>
-                        <Label className="flex items-center gap-2 mb-2">
-                          Filtrar por tipo
-                        </Label>
+                        <Label className="flex items-center gap-2 mb-2">Filtrar por tipo</Label>
                         <div className="flex gap-2 flex-wrap">
                           <Button
                             variant={exportFilter === 'all' ? 'default' : 'outline'}
@@ -900,7 +938,7 @@ export default function Dashboard() {
                             variant={exportFilter === 'critical' ? 'default' : 'outline'}
                             size="sm"
                             onClick={() => setExportFilter('critical')}
-                            className={exportFilter === 'critical' ? 'bg-red-600 hover:bg-red-700' : 'border-red-300 text-red-600 hover:bg-red-50'}
+                            className={exportFilter === 'critical' ? 'bg-primary hover:bg-primary/90' : ''}
                           >
                             Apenas Críticos
                           </Button>
@@ -908,16 +946,15 @@ export default function Dashboard() {
                             variant={exportFilter === 'non-critical' ? 'default' : 'outline'}
                             size="sm"
                             onClick={() => setExportFilter('non-critical')}
-                            className={exportFilter === 'non-critical' ? 'bg-green-600 hover:bg-green-700' : 'border-green-300 text-green-600 hover:bg-green-50'}
+                            className={exportFilter === 'non-critical' ? 'bg-green-600 hover:bg-green-700' : ''}
                           >
                             Apenas Não Críticos
                           </Button>
                         </div>
                       </div>
 
-                      {/* Period info */}
-                      <div className="p-3 bg-gray-50 rounded-lg">
-                        <p className="text-sm text-gray-600">
+                      <div className="p-3 bg-muted rounded-lg">
+                        <p className="text-sm text-muted-foreground">
                           {startDate && endDate 
                             ? `Período: ${new Date(startDate).toLocaleDateString('pt-BR')} até ${new Date(endDate).toLocaleDateString('pt-BR')}`
                             : startDate
@@ -930,17 +967,14 @@ export default function Dashboard() {
                         </p>
                       </div>
 
-                      {/* Export Buttons */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="flex items-center justify-between p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border border-green-200">
+                        <div className="flex items-center justify-between p-4 bg-green-50 rounded-lg border border-green-200">
                           <div>
-                            <p className="font-semibold text-gray-900 flex items-center gap-2">
+                            <p className="font-semibold text-foreground flex items-center gap-2">
                               <FileSpreadsheet className="h-5 w-5 text-green-600" />
                               Excel
                             </p>
-                            <p className="text-xs text-gray-600">
-                              Planilhas separadas para críticos e não críticos
-                            </p>
+                            <p className="text-xs text-muted-foreground">Planilha detalhada</p>
                           </div>
                           <Button 
                             onClick={handleExportExcel}
@@ -952,20 +986,18 @@ export default function Dashboard() {
                           </Button>
                         </div>
 
-                        <div className="flex items-center justify-between p-4 bg-gradient-to-r from-red-50 to-orange-50 rounded-lg border border-red-200">
+                        <div className="flex items-center justify-between p-4 bg-red-50 rounded-lg border border-red-200">
                           <div>
-                            <p className="font-semibold text-gray-900 flex items-center gap-2">
-                              <FileDown className="h-5 w-5 text-red-600" />
+                            <p className="font-semibold text-foreground flex items-center gap-2">
+                              <FileDown className="h-5 w-5 text-primary" />
                               PDF
                             </p>
-                            <p className="text-xs text-gray-600">
-                              Com logo, cores e formatação profissional
-                            </p>
+                            <p className="text-xs text-muted-foreground">Relatório profissional</p>
                           </div>
                           <Button 
                             onClick={handleExportPDF}
                             disabled={isExporting}
-                            className="bg-red-600 hover:bg-red-700"
+                            className="bg-primary hover:bg-primary/90"
                           >
                             <Download className="h-4 w-4 mr-2" />
                             Exportar
@@ -976,27 +1008,23 @@ export default function Dashboard() {
                   </Card>
 
                   <Card className="p-6">
-                    <h3 className="text-xl font-semibold mb-4">📊 Estatísticas do Sistema</h3>
+                    <h3 className="text-xl font-semibold mb-4 text-foreground">Estatísticas do Sistema</h3>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <div className="text-center p-4 bg-blue-50 rounded-lg">
-                        <p className="text-2xl font-bold text-blue-600">{surveys.length}</p>
-                        <p className="text-sm text-gray-600">Total de Pesquisas</p>
+                      <div className="text-center p-4 bg-muted rounded-lg">
+                        <p className="text-2xl font-bold text-foreground">{surveys.length}</p>
+                        <p className="text-sm text-muted-foreground">Total Pesquisas</p>
                       </div>
-                      <div className="text-center p-4 bg-green-50 rounded-lg">
-                        <p className="text-2xl font-bold text-green-600">{allSurveyItems.length}</p>
-                        <p className="text-sm text-gray-600">Total de Avaliações</p>
+                      <div className="text-center p-4 bg-muted rounded-lg">
+                        <p className="text-2xl font-bold text-foreground">{getTotalClients()}</p>
+                        <p className="text-sm text-muted-foreground">Clientes Únicos</p>
                       </div>
-                      <div className="text-center p-4 bg-purple-50 rounded-lg">
-                        <p className="text-2xl font-bold text-purple-600">
-                          {allSurveyItems.filter(i => i.resolved_at).length}
-                        </p>
-                        <p className="text-sm text-gray-600">Itens Resolvidos</p>
+                      <div className="text-center p-4 bg-muted rounded-lg">
+                        <p className="text-2xl font-bold text-foreground">{allSurveyItems.filter(i => i.resolved_at).length}</p>
+                        <p className="text-sm text-muted-foreground">Itens Resolvidos</p>
                       </div>
-                      <div className="text-center p-4 bg-orange-50 rounded-lg">
-                        <p className="text-2xl font-bold text-orange-600">
-                          {allSurveyItems.filter(i => i.is_critical && !i.resolved_at).length}
-                        </p>
-                        <p className="text-sm text-gray-600">Críticos Pendentes</p>
+                      <div className="text-center p-4 bg-muted rounded-lg">
+                        <p className="text-2xl font-bold text-primary">{allSurveyItems.filter(i => i.is_critical && !i.resolved_at).length}</p>
+                        <p className="text-sm text-muted-foreground">Críticos Pendentes</p>
                       </div>
                     </div>
                   </Card>
@@ -1011,54 +1039,73 @@ export default function Dashboard() {
       <Dialog open={!!selectedSurvey} onOpenChange={() => setSelectedSurvey(null)}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Pesquisa - {selectedSurvey?.client_name}</DialogTitle>
+            <DialogTitle className="text-foreground">Pesquisa - {selectedSurvey?.client_name}</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4 text-sm bg-gray-50 p-4 rounded-lg">
+            <div className="grid grid-cols-2 gap-4 text-sm bg-muted p-4 rounded-lg">
               <div>
-                <p className="text-gray-600">Empresa</p>
-                <p className="font-semibold">{selectedSurvey?.company}</p>
+                <p className="text-muted-foreground">Empresa</p>
+                <p className="font-semibold text-foreground">{selectedSurvey?.company}</p>
               </div>
               <div>
-                <p className="text-gray-600">E-mail</p>
-                <p className="font-semibold">{selectedSurvey?.client_email}</p>
+                <p className="text-muted-foreground">E-mail</p>
+                <p className="font-semibold text-foreground">{selectedSurvey?.client_email}</p>
               </div>
               <div>
-                <p className="text-gray-600">Nota Geral</p>
-                <p className="font-semibold">{selectedSurvey?.overall_score?.toFixed(2)}/5.00</p>
+                <p className="text-muted-foreground">Nota Geral</p>
+                <p className="font-semibold text-foreground">{selectedSurvey?.overall_score?.toFixed(2)}/5.00</p>
               </div>
               <div>
-                <p className="text-gray-600">Data</p>
-                <p className="font-semibold">
+                <p className="text-muted-foreground">Data</p>
+                <p className="font-semibold text-foreground">
                   {selectedSurvey && new Date(selectedSurvey.created_at).toLocaleDateString('pt-BR')}
                 </p>
               </div>
             </div>
 
+            {/* Item Filter */}
+            <div className="flex items-center gap-2">
+              <Filter className="h-4 w-4 text-muted-foreground" />
+              <Select value={itemFilter} onValueChange={setItemFilter}>
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder="Filtrar itens" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os itens</SelectItem>
+                  <SelectItem value="critical">Críticos pendentes</SelectItem>
+                  <SelectItem value="pending">Pendentes</SelectItem>
+                  <SelectItem value="resolved">Resolvidos</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className="text-sm text-muted-foreground">
+                {filteredSurveyItems.length} de {surveyItems.length} itens
+              </span>
+            </div>
+
             {selectedSurvey?.general_feedback && (
               <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
-                <p className="font-semibold text-blue-800 mb-1">💬 Feedback Geral do Cliente:</p>
+                <p className="font-semibold text-blue-800 mb-1">💬 Feedback Geral:</p>
                 <p className="text-gray-700 italic">"{selectedSurvey.general_feedback}"</p>
               </div>
             )}
 
             <div className="space-y-3">
-              {surveyItems.length > 0 ? (
-                surveyItems.map((item) => (
-                  <Card key={item.id} className="p-4">
+              {filteredSurveyItems.length > 0 ? (
+                filteredSurveyItems.map((item) => (
+                  <Card key={item.id} className="p-4 bg-card">
                     <div className="flex justify-between items-start mb-2">
-                      <h4 className="font-semibold text-sm flex-1">{item.question_text}</h4>
+                      <h4 className="font-semibold text-sm flex-1 text-foreground">{item.question_text}</h4>
                       <div className="flex gap-2 ml-4">
                         <Badge variant={item.is_critical ? "destructive" : "secondary"}>
                           {item.rating}/5
                         </Badge>
-                        {item.is_critical && <Badge variant="destructive">⚠ Crítico</Badge>}
+                        {item.is_critical && <Badge className="bg-primary text-primary-foreground">⚠ Crítico</Badge>}
                       </div>
                     </div>
 
                     {item.comment && (
-                      <p className="text-sm text-gray-600 mb-2 italic bg-gray-50 p-2 rounded">
+                      <p className="text-sm text-muted-foreground mb-2 italic bg-muted p-2 rounded">
                         💬 "{item.comment}"
                       </p>
                     )}
@@ -1090,7 +1137,7 @@ export default function Dashboard() {
                 ))
               ) : (
                 <Card className="p-8 text-center">
-                  <p className="text-gray-500">Nenhum item encontrado para esta pesquisa.</p>
+                  <p className="text-muted-foreground">Nenhum item encontrado com esse filtro.</p>
                 </Card>
               )}
             </div>
@@ -1102,7 +1149,7 @@ export default function Dashboard() {
       <Dialog open={!!selectedItem} onOpenChange={() => setSelectedItem(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>🔧 Resolver Item Crítico</DialogTitle>
+            <DialogTitle className="text-foreground">🔧 Resolver Item</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
@@ -1110,41 +1157,38 @@ export default function Dashboard() {
               <Label className="font-semibold text-yellow-800">📋 Questão</Label>
               <p className="text-sm mt-1">{selectedItem?.question_text}</p>
               <div className="flex gap-2 mt-2">
-                <Badge variant="destructive">Nota: {selectedItem?.rating}/5</Badge>
-                {selectedItem?.is_critical && <Badge variant="destructive">⚠ Crítico</Badge>}
+                <Badge className="bg-primary text-primary-foreground">Nota: {selectedItem?.rating}/5</Badge>
+                {selectedItem?.is_critical && <Badge className="bg-primary text-primary-foreground">⚠ Crítico</Badge>}
               </div>
             </div>
 
             {selectedItem?.comment && (
-              <div className="bg-gray-50 p-4 rounded border-l-4 border-gray-400">
-                <Label className="font-semibold">💬 Comentário do Cliente</Label>
-                <p className="text-sm mt-1 italic">"{selectedItem.comment}"</p>
+              <div className="bg-muted p-4 rounded border-l-4 border-muted-foreground">
+                <Label className="font-semibold text-foreground">💬 Comentário do Cliente</Label>
+                <p className="text-sm mt-1 italic text-muted-foreground">"{selectedItem.comment}"</p>
               </div>
             )}
 
             {selectedItem?.resolution_deadline && (
               <div className="bg-red-50 p-3 rounded text-sm">
                 <p className="font-semibold text-red-800">
-                  ⏰ Prazo de Resolução: {new Date(selectedItem.resolution_deadline).toLocaleDateString('pt-BR')}
-                </p>
-                <p className="text-red-600 text-xs mt-1">
-                  {selectedItem.is_critical ? "Crítico - Resolver em até 3 dias" : "Revisar em até 15 dias"}
+                  ⏰ Prazo: {new Date(selectedItem.resolution_deadline).toLocaleDateString('pt-BR')}
                 </p>
               </div>
             )}
 
             <div>
-              <Label htmlFor="notes" className="text-base font-semibold">
+              <Label htmlFor="notes" className="text-base font-semibold text-foreground">
                 📝 Notas de Resolução *
               </Label>
-              <p className="text-xs text-gray-600 mb-2">
-                Descreva detalhadamente como o problema foi resolvido e as ações tomadas.
+              <p className="text-xs text-muted-foreground mb-2">
+                Descreva como o problema foi resolvido. O cliente receberá um email com esta resolução.
               </p>
               <Textarea
                 id="notes"
                 value={resolutionNotes}
                 onChange={(e) => setResolutionNotes(e.target.value)}
-                placeholder="Ex: Entramos em contato com o cliente, identificamos o problema no processo de e-mail e implementamos melhorias no tempo de resposta. A equipe foi treinada para responder em até 24 horas."
+                placeholder="Ex: Entramos em contato com o cliente, identificamos o problema e implementamos melhorias..."
                 rows={6}
                 className="resize-none"
               />
@@ -1160,132 +1204,31 @@ export default function Dashboard() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
 
-function SurveyCard({ survey, onView }: { survey: SurveyResponse; onView: (survey: SurveyResponse) => void }) {
-  return (
-    <Card className="p-6 hover:shadow-lg transition-all cursor-pointer" onClick={() => onView(survey)}>
-      <div className="flex justify-between items-start">
-        <div className="space-y-2 flex-1">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h3 className="text-lg font-semibold">{survey.client_name}</h3>
-            {survey.has_critical_issues && (
-              <Badge variant="destructive">⚠ Crítico</Badge>
-            )}
-            <Badge
-              variant={
-                survey.status === "resolved"
-                  ? "outline"
-                  : survey.status === "in_progress"
-                  ? "secondary"
-                  : "default"
-              }
-              className={
-                survey.status === "resolved"
-                  ? "bg-green-100 text-green-800 border-green-300"
-                  : ""
-              }
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!surveyToDelete} onOpenChange={() => setSurveyToDelete(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-foreground">Excluir Pesquisa</DialogTitle>
+            <DialogDescription>
+              Tem certeza que deseja excluir a pesquisa de <strong>{surveyToDelete?.client_name}</strong>? 
+              Esta ação não pode ser desfeita.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSurveyToDelete(null)}>
+              Cancelar
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleDeleteSurvey}
+              disabled={isDeleting}
             >
-              {survey.status === "resolved"
-                ? "✓ Resolvido"
-                : survey.status === "in_progress"
-                ? "🔄 Em Progresso"
-                : "⏳ Pendente"}
-            </Badge>
-          </div>
-
-          <div className="text-sm text-gray-600 space-y-1">
-            <p>🏢 Empresa: <span className="font-medium">{survey.company}</span></p>
-            <p>📧 E-mail: <span className="font-medium">{survey.client_email}</span></p>
-            <p>📅 Data: <span className="font-medium">{new Date(survey.created_at).toLocaleDateString('pt-BR')}</span></p>
-          </div>
-
-          <div className="flex items-center gap-4 mt-2">
-            <div className="flex items-center gap-2">
-              <div className="bg-gray-200 rounded-full h-2 w-32">
-                <div 
-                  className="bg-gradient-to-r from-red-500 to-green-500 h-2 rounded-full transition-all"
-                  style={{ width: `${(survey.overall_score / 5) * 100}%` }}
-                />
-              </div>
-              <span className="text-sm font-semibold">
-                {survey.overall_score?.toFixed(1) || "0.0"}/5.0
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <Button variant="outline" className="ml-4">
-          Ver Detalhes →
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-function ResolvedSurveyCard({ group, onView }: { group: SurveyResponse & { items: SurveyItem[] }; onView: (survey: SurveyResponse) => void }) {
-  const resolvedItems = group.items.filter(item => item.resolved_at);
-  const totalItems = group.items.length;
-  
-  return (
-    <Card className="p-6 hover:shadow-lg transition-all cursor-pointer" onClick={() => onView(group)}>
-      <div className="flex justify-between items-start">
-        <div className="space-y-2 flex-1">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h3 className="text-lg font-semibold">{group.client_name}</h3>
-            <Badge variant="outline" className="bg-green-100 text-green-800 border-green-300">
-              ✓ Resolvido
-            </Badge>
-            <Badge variant="secondary" className="bg-blue-100 text-blue-800">
-              {resolvedItems.length}/{totalItems} itens resolvidos
-            </Badge>
-          </div>
-
-          <div className="text-sm text-gray-600 space-y-1">
-            <p>🏢 Empresa: <span className="font-medium">{group.company}</span></p>
-            <p>📧 E-mail: <span className="font-medium">{group.client_email}</span></p>
-            <p>📅 Data: <span className="font-medium">{new Date(group.created_at).toLocaleDateString('pt-BR')}</span></p>
-          </div>
-
-          <div className="flex items-center gap-4 mt-2">
-            <div className="flex items-center gap-2">
-              <div className="w-full bg-gray-200 rounded-full h-2 w-32">
-                <div 
-                  className="bg-gradient-to-r from-red-500 to-green-500 h-2 rounded-full transition-all"
-                  style={{ width: `${(group.overall_score / 5) * 100}%` }}
-                />
-              </div>
-              <span className="text-sm font-semibold">
-                {group.overall_score?.toFixed(1) || "0.0"}/5.0
-              </span>
-            </div>
-          </div>
-
-          {/* Mostrar itens resolvidos */}
-          <div className="mt-3 space-y-2">
-            <p className="text-xs font-medium text-gray-500">Itens resolvidos:</p>
-            {resolvedItems.slice(0, 3).map((item, index) => (
-              <div key={item.id} className="flex items-center gap-2 text-xs">
-                <CheckCircle2 className="h-3 w-3 text-green-500" />
-                <span className="text-gray-600 truncate">
-                  {item.question_text}
-                </span>
-              </div>
-            ))}
-            {resolvedItems.length > 3 && (
-              <p className="text-xs text-gray-500">
-                +{resolvedItems.length - 3} mais...
-              </p>
-            )}
-          </div>
-        </div>
-
-        <Button variant="outline" className="ml-4">
-          Ver Detalhes →
-        </Button>
-      </div>
-    </Card>
+              {isDeleting ? "Excluindo..." : "Excluir"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
