@@ -29,18 +29,8 @@ interface SurveyItem {
 
 export type ExportFilter = 'all' | 'critical' | 'non-critical';
 
-// Logo Tecnoiso em base64 - mais confiável para PDF
-const LOGO_BASE64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-
-// Status colors for styling
-const STATUS_COLORS = {
-  critical: { bg: 'FFCDD2', text: 'B71C1C' }, // Red
-  pending: { bg: 'FFF9C4', text: 'F57F17' },  // Yellow
-  resolved: { bg: 'C8E6C9', text: '1B5E20' }, // Green
-};
-
 const getRatingEmoji = (rating: number): string => {
-  if (rating === 5) return '😁 Excelente';
+  if (rating === 5) return '😍 Excelente';
   if (rating === 4) return '😊 Bom';
   if (rating === 3) return '😐 Neutro';
   if (rating === 2) return '😕 Ruim';
@@ -48,8 +38,21 @@ const getRatingEmoji = (rating: number): string => {
 };
 
 const getStatus = (item: SurveyItem): { label: string; type: 'critical' | 'pending' | 'resolved' } => {
-  if (item.resolved_at) return { label: 'Resolvido', type: 'resolved' };
-  if (item.is_critical) return { label: 'Crítico', type: 'critical' };
+  // Notas >= 3 são consideradas resolvidas automaticamente
+  if (item.rating >= 3) {
+    return { label: 'Resolvido', type: 'resolved' };
+  }
+  
+  // Notas 1 e 2 - verificar se foram resolvidas manualmente
+  if (item.resolved_at) {
+    return { label: 'Resolvido', type: 'resolved' };
+  }
+  
+  // Notas 1 e 2 não resolvidas são críticas/pendentes
+  if (item.rating === 1) {
+    return { label: 'Crítico', type: 'critical' };
+  }
+  
   return { label: 'Pendente', type: 'pending' };
 };
 
@@ -80,7 +83,7 @@ const filterData = (
   if (filter === 'critical') {
     filteredItems = filteredItems.filter(item => item.rating <= 2);
   } else if (filter === 'non-critical') {
-    filteredItems = filteredItems.filter(item => item.rating > 2);
+    filteredItems = filteredItems.filter(item => item.rating >= 3);
   }
 
   return { filteredSurveys, filteredItems };
@@ -109,8 +112,14 @@ export const exportToExcel = (
         'Avaliação': getRatingEmoji(item.rating),
         'Comentário': item.comment || '-',
         'Status': status.label,
-        'Data Resolução': item.resolved_at ? new Date(item.resolved_at).toLocaleDateString('pt-BR') : '-',
-        'Notas de Resolução': item.resolution_notes || '-',
+        'Data Resolução': item.rating >= 3 
+          ? new Date(item.created_at).toLocaleDateString('pt-BR') + ' (Auto)'
+          : item.resolved_at 
+          ? new Date(item.resolved_at).toLocaleDateString('pt-BR')
+          : '-',
+        'Notas de Resolução': item.rating >= 3 
+          ? 'Avaliação positiva - resolvido automaticamente'
+          : item.resolution_notes || '-',
         'Nota Geral': survey?.overall_score?.toFixed(2) || '-'
       };
     });
@@ -121,7 +130,7 @@ export const exportToExcel = (
   if (filter === 'all') {
     // Create separate sheets for critical and non-critical
     const criticalItems = filteredItems.filter(item => item.rating <= 2); // Apenas notas 1 e 2
-    const nonCriticalItems = filteredItems.filter(item => item.rating > 2); // Notas 3, 4 e 5
+    const nonCriticalItems = filteredItems.filter(item => item.rating >= 3); // Notas 3, 4 e 5
 
     if (criticalItems.length > 0) {
       const criticalData = prepareData(criticalItems);
@@ -138,12 +147,17 @@ export const exportToExcel = (
     }
 
     // Summary sheet
+    const resolvedCount = filteredItems.filter(i => {
+      // Conta como resolvido: nota >= 3 OU resolved_at preenchido
+      return i.rating >= 3 || i.resolved_at !== null;
+    }).length;
+
     const summaryData = [
       { 'Métrica': 'Total de Pesquisas', 'Valor': filteredSurveys.length },
       { 'Métrica': 'Total de Avaliações', 'Valor': filteredItems.length },
-      { 'Métrica': 'Itens Críticos', 'Valor': criticalItems.length },
-      { 'Métrica': 'Itens Não Críticos', 'Valor': nonCriticalItems.length },
-      { 'Métrica': 'Itens Resolvidos', 'Valor': filteredItems.filter(i => i.resolved_at).length },
+      { 'Métrica': 'Itens Críticos (Notas 1-2)', 'Valor': criticalItems.length },
+      { 'Métrica': 'Itens Não Críticos (Notas 3-5)', 'Valor': nonCriticalItems.length },
+      { 'Métrica': 'Itens Resolvidos', 'Valor': resolvedCount },
       { 'Métrica': 'Nota Média', 'Valor': filteredSurveys.length > 0 
         ? (filteredSurveys.reduce((sum, s) => sum + (s.overall_score || 0), 0) / filteredSurveys.length).toFixed(2)
         : '0' },
@@ -177,8 +191,8 @@ const setColumnWidths = (ws: XLSX.WorkSheet) => {
     { wch: 15 }, // Avaliação
     { wch: 30 }, // Comentário
     { wch: 12 }, // Status
-    { wch: 14 }, // Data Resolução
-    { wch: 30 }, // Notas de Resolução
+    { wch: 18 }, // Data Resolução
+    { wch: 35 }, // Notas de Resolução
     { wch: 10 }, // Nota Geral
   ];
 };
@@ -198,11 +212,13 @@ export const exportToPDF = async (
 
   // Header with logo
   try {
-    // Usa logo em base64 direto - mais confiável
-    doc.addImage(LOGO_BASE64, 'PNG', 14, 10, 40, 15);
+    // Importa a logo dinamicamente
+    const logoPath = '/src/assets/tec+original.png';
+    const logoBase64 = await loadImageAsBase64(logoPath);
+    doc.addImage(logoBase64, 'PNG', 14, 10, 40, 15);
   } catch (error) {
-    // Se falhar, adiciona texto
     console.error('Erro ao carregar logo:', error);
+    // Fallback: adiciona texto
     doc.setFontSize(16);
     doc.setTextColor(220, 38, 38);
     doc.text('TECNOISO', 14, 20);
@@ -212,7 +228,8 @@ export const exportToPDF = async (
   doc.setFontSize(20);
   doc.setTextColor(31, 41, 55);
   const filterTitle = filter === 'all' ? 'Relatório Completo' : 
-                      filter === 'critical' ? 'Relatório - Itens Críticos' : 'Relatório - Itens Não Críticos';
+                      filter === 'critical' ? 'Relatório - Itens Críticos (Notas 1-2)' : 
+                      'Relatório - Itens Não Críticos (Notas 3-5)';
   doc.text(filterTitle, pageWidth / 2, 20, { align: 'center' });
 
   // Subtitle with date range
@@ -230,7 +247,7 @@ export const exportToPDF = async (
 
   // Summary box
   const criticalCount = filteredItems.filter(i => i.rating <= 2).length; // Apenas notas 1 e 2
-  const resolvedCount = filteredItems.filter(i => i.resolved_at).length;
+  const resolvedCount = filteredItems.filter(i => i.rating >= 3 || i.resolved_at !== null).length;
   const avgScore = filteredSurveys.length > 0 
     ? (filteredSurveys.reduce((sum, s) => sum + (s.overall_score || 0), 0) / filteredSurveys.length).toFixed(2)
     : '0';
@@ -243,14 +260,23 @@ export const exportToPDF = async (
   const summaryY = 48;
   doc.text(`Total Pesquisas: ${filteredSurveys.length}`, 20, summaryY);
   doc.text(`Avaliações: ${filteredItems.length}`, 70, summaryY);
-  doc.text(`Críticos: ${criticalCount}`, 120, summaryY);
-  doc.text(`Resolvidos: ${resolvedCount}`, 160, summaryY);
-  doc.text(`Nota Média: ${avgScore}`, 210, summaryY);
+  doc.text(`Críticos (1-2): ${criticalCount}`, 120, summaryY);
+  doc.text(`Resolvidos: ${resolvedCount}`, 170, summaryY);
+  doc.text(`Nota Média: ${avgScore}`, 220, summaryY);
 
   // Table data
   const tableData = filteredItems.map(item => {
     const survey = filteredSurveys.find(s => s.id === item.survey_response_id);
     const status = getStatus(item);
+    
+    // Data de resolução
+    let resolutionDate = '-';
+    if (item.rating >= 3) {
+      resolutionDate = new Date(item.created_at).toLocaleDateString('pt-BR') + ' (Auto)';
+    } else if (item.resolved_at) {
+      resolutionDate = new Date(item.resolved_at).toLocaleDateString('pt-BR');
+    }
+    
     return [
       survey ? new Date(survey.created_at).toLocaleDateString('pt-BR') : '-',
       survey?.client_name || '-',
@@ -259,13 +285,13 @@ export const exportToPDF = async (
       item.rating.toString(),
       getRatingEmoji(item.rating).split(' ')[0], // Just emoji
       status.label,
-      item.comment ? (item.comment.length > 30 ? item.comment.substring(0, 30) + '...' : item.comment) : '-',
+      resolutionDate,
     ];
   });
 
   // Generate table
   autoTable(doc, {
-    head: [['Data', 'Cliente', 'Empresa', 'Questão', 'Nota', 'Avaliação', 'Status', 'Comentário']],
+    head: [['Data', 'Cliente', 'Empresa', 'Questão', 'Nota', 'Aval.', 'Status', 'Resolução']],
     body: tableData,
     startY: 60,
     styles: {
@@ -281,14 +307,14 @@ export const exportToPDF = async (
       fillColor: [248, 250, 252],
     },
     columnStyles: {
-      0: { cellWidth: 20 },
-      1: { cellWidth: 30 },
-      2: { cellWidth: 30 },
-      3: { cellWidth: 55 },
-      4: { cellWidth: 12, halign: 'center' },
-      5: { cellWidth: 15, halign: 'center' },
-      6: { cellWidth: 20, halign: 'center' },
-      7: { cellWidth: 40 },
+      0: { cellWidth: 22 },  // Data
+      1: { cellWidth: 35 },  // Cliente
+      2: { cellWidth: 35 },  // Empresa
+      3: { cellWidth: 60 },  // Questão
+      4: { cellWidth: 12, halign: 'center' },  // Nota
+      5: { cellWidth: 15, halign: 'center' },  // Avaliação
+      6: { cellWidth: 22, halign: 'center' },  // Status
+      7: { cellWidth: 30 },  // Resolução
     },
     didParseCell: (data) => {
       // Color status cells
@@ -311,6 +337,7 @@ export const exportToPDF = async (
         if (rating <= 2) {
           data.cell.styles.fillColor = [255, 205, 210];
           data.cell.styles.textColor = [183, 28, 28];
+          data.cell.styles.fontStyle = 'bold';
         } else if (rating === 3) {
           data.cell.styles.fillColor = [255, 249, 196];
           data.cell.styles.textColor = [245, 127, 23];
@@ -342,7 +369,7 @@ export const exportToPDF = async (
 };
 
 // Helper to load image as base64
-const loadImage = (url: string): Promise<string> => {
+const loadImageAsBase64 = (url: string): Promise<string> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -351,10 +378,14 @@ const loadImage = (url: string): Promise<string> => {
       canvas.width = img.width;
       canvas.height = img.height;
       const ctx = canvas.getContext('2d');
-      ctx?.drawImage(img, 0, 0);
-      resolve(canvas.toDataURL('image/png'));
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } else {
+        reject(new Error('Failed to get canvas context'));
+      }
     };
-    img.onerror = reject;
+    img.onerror = () => reject(new Error('Failed to load image'));
     img.src = url;
   });
 };
