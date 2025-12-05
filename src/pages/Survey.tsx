@@ -447,8 +447,6 @@ export default function Survey() {
                       {currentQuestion.options.map((option) => {
                         const isSelected = ratings[currentQuestion.id] === option.value;
                         const isHovered = hoveredRating === option.value;
-                        const shouldAnimate = hoveredRating !== null && Math.abs(option.value - hoveredRating) <= 2;
-                        const distanceFromHovered = hoveredRating ? Math.abs(option.value - hoveredRating) : 0;
                         
                         const gifMap: Record<number, string> = {
                           5: apaixonadoGif,
@@ -479,80 +477,45 @@ export default function Survey() {
                               className={`
                                 w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center
                                 rounded-full overflow-hidden
-                                transition-all duration-500 ease-out
-                                ${isSelected ? 'scale-[1.35] shadow-2xl' : ''}
-                                ${shouldAnimate && !isSelected ? 'animate-wave-smooth' : ''}
-                                ${isHovered && !isSelected ? 'scale-125 shadow-xl' : ''}
-                                ${!isHovered && !isSelected ? 'scale-100' : ''}
+                                transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                                ${isSelected ? 'scale-[1.3]' : ''}
+                                ${isHovered && !isSelected ? 'scale-110' : ''}
+                                ${!isHovered && !isSelected ? 'scale-90 opacity-60' : ''}
                               `}
                               style={{
-                                animationDelay: `${distanceFromHovered * 0.08}s`,
                                 background: 'transparent',
-                                filter: isSelected || isHovered ? 'drop-shadow(0 0 20px rgba(255,255,255,0.5))' : 'none'
                               }}
                             >
                               <img 
                                 src={gifMap[option.value]}
                                 alt={option.label}
-                                className={`
-                                  w-full h-full object-cover pointer-events-none
-                                  transition-all duration-500
-                                  ${isSelected ? 'brightness-110 contrast-110' : 'brightness-100'}
-                                  ${isHovered ? 'brightness-105' : ''}
-                                `}
+                                className="w-full h-full object-cover pointer-events-none transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
                                 style={{
-                                  mixBlendMode: 'normal',
-                                  transform: isSelected ? 'scale(1.1) rotate(5deg)' : isHovered ? 'scale(1.05)' : 'scale(1)'
+                                  filter: isSelected || isHovered 
+                                    ? 'grayscale(0%) brightness(1.1) drop-shadow(0 0 15px rgba(255,255,255,0.4))' 
+                                    : 'grayscale(100%) brightness(0.7)',
+                                  transform: isSelected ? 'scale(1.05)' : isHovered ? 'scale(1.02)' : 'scale(1)',
                                 }}
                               />
                             </div>
 
                             {isSelected && (
-                              <>
-                                <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-20 blur-2xl rounded-full animate-pulse-slow`} />
-                                <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-10 blur-3xl rounded-full animate-pulse-slow`} style={{ animationDelay: '0.5s' }} />
-                              </>
-                            )}
-
-                            {isHovered && !isSelected && (
-                              <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-10 blur-xl rounded-full animate-pulse-fast`} />
+                              <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-15 blur-2xl rounded-full`} />
                             )}
 
                             <p className={`
-                              text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-300
-                              ${isSelected ? 'text-white scale-110 font-bold' : ''}
-                              ${isHovered && !isSelected ? 'text-white scale-105' : ''}
-                              ${!isHovered && !isSelected ? 'text-white/60' : ''}
+                              text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-500
+                              ${isSelected ? 'text-white scale-105 font-bold' : ''}
+                              ${isHovered && !isSelected ? 'text-white scale-100' : ''}
+                              ${!isHovered && !isSelected ? 'text-white/40' : ''}
                             `}>
                               {option.label}
                             </p>
-
-                            {isSelected && (
-                              <div className="absolute -bottom-3 left-1/2 transform -translate-x-1/2">
-                                <div className="w-2 h-2 rounded-full bg-white animate-ping" />
-                                <div className="absolute top-0 left-0 w-2 h-2 rounded-full bg-white/50" />
-                              </div>
-                            )}
                           </button>
                         );
                       })}
                     </div>
 
-                    <div className="relative h-3 bg-white/10 rounded-full overflow-hidden mb-6">
-                      <div 
-                        className="h-full transition-all duration-500 ease-out rounded-full"
-                        style={{
-                          width: `${((hoveredRating || ratings[currentQuestion.id] || 0) / 5) * 100}%`,
-                          background: (hoveredRating || ratings[currentQuestion.id] || 0) >= 4
-                            ? 'linear-gradient(90deg, #22c55e, #16a34a)'
-                            : (hoveredRating || ratings[currentQuestion.id] || 0) === 3
-                            ? 'linear-gradient(90deg, #eab308, #ca8a04)'
-                            : (hoveredRating || ratings[currentQuestion.id] || 0) >= 2
-                            ? 'linear-gradient(90deg, #f97316, #ea580c)'
-                            : 'linear-gradient(90deg, #ef4444, #dc2626)'
-                        }}
-                      />
-                    </div>
 
                     {(hoveredRating || ratings[currentQuestion.id]) && (
                       <div className={`
@@ -575,59 +538,6 @@ export default function Survey() {
                     )}
                   </div>
 
-                  <style>{`
-                    @keyframes wave-smooth {
-                      0% {
-                        transform: translateY(0) scale(1) rotate(0deg);
-                      }
-                      25% {
-                        transform: translateY(-8px) scale(1.12) rotate(3deg);
-                      }
-                      50% {
-                        transform: translateY(-14px) scale(1.18) rotate(-2deg);
-                      }
-                      75% {
-                        transform: translateY(-8px) scale(1.12) rotate(2deg);
-                      }
-                      100% {
-                        transform: translateY(0) scale(1) rotate(0deg);
-                      }
-                    }
-
-                    .animate-wave-smooth {
-                      animation: wave-smooth 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
-                    }
-
-                    @keyframes pulse-slow {
-                      0%, 100% {
-                        opacity: 0.2;
-                        transform: scale(1);
-                      }
-                      50% {
-                        opacity: 0.4;
-                        transform: scale(1.05);
-                      }
-                    }
-
-                    .animate-pulse-slow {
-                      animation: pulse-slow 2s ease-in-out infinite;
-                    }
-
-                    @keyframes pulse-fast {
-                      0%, 100% {
-                        opacity: 0.1;
-                        transform: scale(1);
-                      }
-                      50% {
-                        opacity: 0.2;
-                        transform: scale(1.1);
-                      }
-                    }
-
-                    .animate-pulse-fast {
-                      animation: pulse-fast 1s ease-in-out infinite;
-                    }
-                  `}</style>
 
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
