@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import tecnisoLogo from '@/assets/tec+original.png';
 
 interface SurveyResponse {
   id: string;
@@ -212,13 +213,10 @@ export const exportToPDF = async (
 
   // Header with logo
   try {
-    // Importa a logo dinamicamente
-    const logoPath = '/src/assets/tec+original.png';
-    const logoBase64 = await loadImageAsBase64(logoPath);
+    const logoBase64 = await loadImageAsBase64(tecnisoLogo);
     doc.addImage(logoBase64, 'PNG', 14, 10, 40, 15);
   } catch (error) {
     console.error('Erro ao carregar logo:', error);
-    // Fallback: adiciona texto
     doc.setFontSize(16);
     doc.setTextColor(220, 38, 38);
     doc.text('TECNOISO', 14, 20);
