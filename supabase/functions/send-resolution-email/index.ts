@@ -154,9 +154,9 @@ serve(async (req) => {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
 <body style="font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #f5f5f5;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff;">
-    <div style="background-color: #1a1a1a; padding: 30px; text-align: center;">
-      <img src="https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png" alt="Tecnoiso" style="height: 50px;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff;">
+      <div style="background-color: #ffffff; padding: 30px; text-align: center; border-bottom: 1px solid #e5e5e5;">
+        <img src="https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png" alt="Tecnoiso" style="height: 50px;">
     </div>
     
     <div style="padding: 40px 30px;">

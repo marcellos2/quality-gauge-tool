@@ -336,13 +336,13 @@ export default function Survey() {
             type="video/mp4"
           />
         </video>
-        <div className="absolute inset-0 bg-black/20" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/70" />
       </div>
 
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
         <div
           ref={cardRef}
-          className="w-full max-w-2xl bg-gray-900/95 backdrop-blur-sm rounded-2xl shadow-2xl p-4 sm:p-8 border border-gray-700/50"
+          className="w-full max-w-2xl bg-white/10 backdrop-blur-md rounded-2xl shadow-xl p-4 sm:p-8 border border-white/20"
         >
           {step === 0 ? (
             <>
@@ -352,17 +352,17 @@ export default function Survey() {
                   alt="Tecnoiso Logo" 
                   className="h-10 sm:h-12 mb-4"
                 />
-                <h1 className="text-2xl sm:text-3xl font-bold text-gray-100 text-center">
+                <h1 className="text-2xl sm:text-3xl font-bold text-white text-center">
                   Pesquisa de Satisfação
                 </h1>
               </div>
-              <p className="text-gray-300 mb-8 text-center text-sm sm:text-base">
+              <p className="text-white/80 mb-8 text-center text-sm sm:text-base">
                 Por favor, preencha seus dados para começar
               </p>
 
               <form onSubmit={handleClientInfoSubmit} className="space-y-6">
                 <div>
-                  <Label htmlFor="name" className="text-gray-200 font-medium">Nome Completo</Label>
+                  <Label htmlFor="name" className="text-white font-medium">Nome Completo</Label>
                   <Input
                     id="name"
                     value={clientInfo.name}
@@ -371,12 +371,11 @@ export default function Survey() {
                     }
                     required
                     placeholder="Seu nome"
-                    className="bg-gray-800 border-gray-700 text-gray-100 placeholder:text-gray-500"
                   />
                 </div>
 
                 <div>
-                  <Label htmlFor="email" className="text-gray-200 font-medium">E-mail</Label>
+                  <Label htmlFor="email" className="text-white font-medium">E-mail</Label>
                   <Input
                     id="email"
                     type="email"
@@ -386,12 +385,11 @@ export default function Survey() {
                     }
                     required
                     placeholder="seu@email.com"
-                    className="bg-gray-800 border-gray-700 text-gray-100 placeholder:text-gray-500"
                   />
                 </div>
 
                 <div>
-                  <Label htmlFor="company" className="text-gray-200 font-medium">Empresa</Label>
+                  <Label htmlFor="company" className="text-white font-medium">Empresa</Label>
                   <Input
                     id="company"
                     value={clientInfo.company}
@@ -400,7 +398,6 @@ export default function Survey() {
                     }
                     required
                     placeholder="Nome da empresa"
-                    className="bg-gray-800 border-gray-700 text-gray-100 placeholder:text-gray-500"
                   />
                 </div>
 
@@ -416,7 +413,7 @@ export default function Survey() {
                   variant="ghost"
                   size="icon"
                   onClick={() => questionStep === 0 ? setStep(0) : handlePrevQuestion()}
-                  className="hover:bg-gray-700 text-gray-200"
+                  className="hover:bg-white/10 text-white"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
@@ -426,7 +423,7 @@ export default function Survey() {
                     alt="Tecnoiso Logo" 
                     className="h-8 sm:h-10 mb-2"
                   />
-                  <h2 className="text-lg sm:text-xl font-bold text-gray-100">
+                  <h2 className="text-lg sm:text-xl font-bold text-white">
                     Pergunta {questionStep + 1} de {surveyQuestions.length}
                   </h2>
                 </div>
@@ -434,12 +431,12 @@ export default function Survey() {
               </div>
 
               <div className="space-y-6 mb-8">
-                <div className="p-4 sm:p-6 rounded-xl bg-gray-800/70 border border-gray-700/50 space-y-4">
+                <div className="p-4 sm:p-6 rounded-xl bg-white/5 border border-white/10 space-y-4">
                   <div>
-                    <h3 className="font-semibold text-gray-100 mb-2 text-base sm:text-lg">
+                    <h3 className="font-semibold text-white mb-2 text-base sm:text-lg">
                       {currentQuestion.text}
                     </h3>
-                    <p className="text-xs sm:text-sm text-gray-300">
+                    <p className="text-xs sm:text-sm text-white/70">
                       💬 {currentQuestion.description}
                     </p>
                   </div>
@@ -525,7 +522,7 @@ export default function Survey() {
                               text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-300
                               ${isSelected ? 'text-white scale-110 font-bold' : ''}
                               ${isHovered && !isSelected ? 'text-white scale-105' : ''}
-                              ${!isHovered && !isSelected ? 'text-gray-400' : ''}
+                              ${!isHovered && !isSelected ? 'text-white/60' : ''}
                             `}>
                               {option.label}
                             </p>
@@ -541,7 +538,7 @@ export default function Survey() {
                       })}
                     </div>
 
-                    <div className="relative h-3 bg-gray-700 rounded-full overflow-hidden mb-6">
+                    <div className="relative h-3 bg-white/10 rounded-full overflow-hidden mb-6">
                       <div 
                         className="h-full transition-all duration-500 ease-out rounded-full"
                         style={{
@@ -643,7 +640,7 @@ export default function Survey() {
                         onChange={(e) => handleComment(currentQuestion.id, e.target.value)}
                         placeholder="Por favor, explique sua avaliação..."
                         rows={3}
-                        className="resize-none border-red-300/50 focus:border-red-300 bg-gray-800 text-gray-100"
+                        className="resize-none border-red-300/50 focus:border-red-300"
                         required
                       />
                     </div>
@@ -652,12 +649,12 @@ export default function Survey() {
               </div>
 
               {questionStep === surveyQuestions.length - 1 && (
-                <div className="p-4 sm:p-6 rounded-xl bg-gray-800/70 border border-gray-700/50 space-y-4 mb-6">
+                <div className="p-4 sm:p-6 rounded-xl bg-white/5 border border-white/10 space-y-4 mb-6">
                   <div>
-                    <Label htmlFor="general-feedback" className="text-gray-200 font-semibold text-sm sm:text-base">
+                    <Label htmlFor="general-feedback" className="text-white font-semibold text-sm sm:text-base">
                       Deixe suas críticas, sugestões ou elogios (opcional)
                     </Label>
-                    <p className="text-xs sm:text-sm text-gray-300 mb-2">
+                    <p className="text-xs sm:text-sm text-white/70 mb-2">
                       💬 Espaço livre para registrar comentários sobre qualquer etapa do atendimento, sugestões de melhoria ou agradecimentos à equipe.
                     </p>
                     <Textarea
@@ -666,7 +663,7 @@ export default function Survey() {
                       onChange={(e) => setGeneralFeedback(e.target.value)}
                       placeholder="Escreva aqui seu comentário geral..."
                       rows={4}
-                      className="resize-none bg-gray-800 border-gray-700 text-gray-100 placeholder:text-gray-500"
+                      className="resize-none"
                     />
                   </div>
                 </div>
