@@ -270,13 +270,11 @@ export default function Survey() {
           
           if (emailError) {
             console.error("Erro ao enviar notificação por email:", emailError);
-            // Não bloqueia o fluxo se o email falhar
           } else {
             console.log("Email de notificação enviado com sucesso:", emailData);
           }
         } catch (emailError) {
           console.error("Exceção ao enviar notificação:", emailError);
-          // Não bloqueia o fluxo se o email falhar
         }
       }
 
@@ -441,12 +439,13 @@ export default function Survey() {
                     </p>
                   </div>
 
-                  {/* Sistema de Avaliação com Emojis em Onda */}
+                  {/* Sistema de Avaliação com Emojis */}
                   <div className="py-6">
-                    <div className="flex justify-center gap-3 sm:gap-6 mb-8">
+                    <div className="flex justify-center gap-3 sm:gap-6">
                       {currentQuestion.options.map((option) => {
                         const isSelected = ratings[currentQuestion.id] === option.value;
                         const isHovered = hoveredRating === option.value;
+                        const isActive = isSelected || isHovered;
                         
                         const gifMap: Record<number, string> = {
                           5: apaixonadoGif,
@@ -454,14 +453,6 @@ export default function Survey() {
                           3: entediadoGif,
                           2: tristeGif,
                           1: nervosoGif
-                        };
-
-                        const colorMap: Record<number, string> = {
-                          5: "from-green-600 to-green-700",
-                          4: "from-green-500 to-green-600",
-                          3: "from-yellow-500 to-yellow-600",
-                          2: "from-orange-500 to-orange-600",
-                          1: "from-red-600 to-red-700"
                         };
                         
                         return (
@@ -477,37 +468,33 @@ export default function Survey() {
                               className={`
                                 w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center
                                 rounded-full overflow-hidden
-                                transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                                transition-all duration-500 ease-out
                                 ${isSelected ? 'scale-[1.3]' : ''}
                                 ${isHovered && !isSelected ? 'scale-110' : ''}
-                                ${!isHovered && !isSelected ? 'scale-90 opacity-60' : ''}
+                                ${!isHovered && !isSelected ? 'scale-90 opacity-70' : ''}
                               `}
-                              style={{
-                                background: 'transparent',
-                              }}
                             >
                               <img 
                                 src={gifMap[option.value]}
                                 alt={option.label}
-                                className="w-full h-full object-cover pointer-events-none transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+                                className="w-full h-full object-cover pointer-events-none transition-all duration-500 ease-out"
                                 style={{
-                                  filter: isSelected || isHovered 
-                                    ? 'grayscale(0%) brightness(1.1) drop-shadow(0 0 15px rgba(255,255,255,0.4))' 
-                                    : 'grayscale(100%) brightness(0.7)',
-                                  transform: isSelected ? 'scale(1.05)' : isHovered ? 'scale(1.02)' : 'scale(1)',
+                                  filter: isActive
+                                    ? 'brightness(1.15) drop-shadow(0 0 20px rgba(255,255,255,0.5))' 
+                                    : 'brightness(0.85)',
                                 }}
                               />
                             </div>
 
                             {isSelected && (
-                              <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-15 blur-2xl rounded-full`} />
+                              <div className="absolute inset-0 bg-white/20 opacity-30 blur-xl rounded-full animate-pulse" />
                             )}
 
                             <p className={`
-                              text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-500
+                              text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-300
                               ${isSelected ? 'text-white scale-105 font-bold' : ''}
                               ${isHovered && !isSelected ? 'text-white scale-100' : ''}
-                              ${!isHovered && !isSelected ? 'text-white/40' : ''}
+                              ${!isHovered && !isSelected ? 'text-white/50' : ''}
                             `}>
                               {option.label}
                             </p>
@@ -515,29 +502,7 @@ export default function Survey() {
                         );
                       })}
                     </div>
-
-
-                    {(hoveredRating || ratings[currentQuestion.id]) && (
-                      <div className={`
-                        p-4 rounded-lg border-2 border-white/20 transition-all duration-300
-                        ${(hoveredRating || ratings[currentQuestion.id] || 0) >= 4
-                          ? 'bg-gradient-to-r from-green-600/20 to-green-700/20'
-                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 3
-                          ? 'bg-gradient-to-r from-yellow-500/20 to-yellow-600/20'
-                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 2
-                          ? 'bg-gradient-to-r from-orange-500/20 to-orange-600/20'
-                          : 'bg-gradient-to-r from-red-600/20 to-red-700/20'
-                        }
-                      `}>
-                        <p className="text-white text-center font-medium text-sm sm:text-base">
-                          {currentQuestion.options.find(
-                            opt => opt.value === (hoveredRating || ratings[currentQuestion.id])
-                          )?.description}
-                        </p>
-                      </div>
-                    )}
                   </div>
-
 
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
