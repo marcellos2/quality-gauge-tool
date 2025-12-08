@@ -1,6 +1,6 @@
-// Survey.tsx COMPLETO ATUALIZADO - CORRIGIDO
-// Comentário obrigatório apenas para avaliações Ruim (2) ou Péssimo (1)
-
+// Survey.tsx - Escala: Ótimo(10), Bom(8), Regular(6), Ruim(2.5)
+// Comentário obrigatório para Regular e Ruim
+// Meta: 8.5
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,8 @@ import apaixonadoGif from "@/assets/apaixonado.gif";
 import entediadoGif from "@/assets/entediado.gif";
 import felizGif from "@/assets/feliz.gif";
 import nervosoGif from "@/assets/nervoso.gif";
-import tristeGif from "@/assets/triste.gif";
 
+// Nova escala: Ótimo=10, Bom=8, Regular=6, Ruim=2.5 (Regular e Ruim obrigatórios)
 const surveyQuestions = [
   {
     id: 1,
@@ -26,11 +26,10 @@ const surveyQuestions = [
       "Considere fatores como clareza das informações, tempo de resposta e disponibilidade da equipe.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
-      { value: 4, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
-      { value: 3, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
-      { value: 2, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
-      { value: 1, label: "Péssimo", description: "Problemas graves de comunicação e atendimento" },
+      { value: 10, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
+      { value: 8, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
+      { value: 6, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
+      { value: 2.5, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
     ],
   },
   {
@@ -39,11 +38,10 @@ const surveyQuestions = [
     description: "Avalie cordialidade, atenção e disposição para ajudar.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo", description: "Atendimento cordial e prestativo" },
-      { value: 4, label: "Bom", description: "Atendimento adequado e educado" },
-      { value: 3, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
-      { value: 2, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
-      { value: 1, label: "Péssimo", description: "Atendimento inadequado e problemas graves" },
+      { value: 10, label: "Ótimo", description: "Atendimento cordial e prestativo" },
+      { value: 8, label: "Bom", description: "Atendimento adequado e educado" },
+      { value: 6, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
+      { value: 2.5, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
     ],
   },
   {
@@ -53,11 +51,10 @@ const surveyQuestions = [
       "Considere prazos, comunicação sobre status e cuidado com os equipamentos.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo", description: "Processos rápidos e organizados" },
-      { value: 4, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
-      { value: 3, label: "Regular", description: "Atrasos ou falhas pontuais" },
-      { value: 2, label: "Ruim", description: "Processos lentos ou desorganizados" },
-      { value: 1, label: "Péssimo", description: "Problemas graves de logística" },
+      { value: 10, label: "Ótimo", description: "Processos rápidos e organizados" },
+      { value: 8, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
+      { value: 6, label: "Regular", description: "Atrasos ou falhas pontuais" },
+      { value: 2.5, label: "Ruim", description: "Processos lentos ou desorganizados" },
     ],
   },
   {
@@ -67,11 +64,10 @@ const surveyQuestions = [
       "Leve em conta a qualidade técnica, o estado de conservação e o cuidado na devolução.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
-      { value: 4, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
-      { value: 3, label: "Regular", description: "Pequenos pontos de melhoria" },
-      { value: 2, label: "Ruim", description: "Serviço insatisfatório ou equipamentos com problemas" },
-      { value: 1, label: "Péssimo", description: "Equipamentos devolvidos sujos ou danificados" },
+      { value: 10, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
+      { value: 8, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
+      { value: 6, label: "Regular", description: "Pequenos pontos de melhoria" },
+      { value: 2.5, label: "Ruim", description: "Serviço insatisfatório ou equipamentos com problemas" },
     ],
   },
   {
@@ -81,11 +77,10 @@ const surveyQuestions = [
       "Avalie precisão, qualidade técnica e aparência final dos equipamentos calibrados.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
-      { value: 4, label: "Bom", description: "Serviço confiável e bem executado" },
-      { value: 3, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
-      { value: 2, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
-      { value: 1, label: "Péssimo", description: "Serviço inadequado com problemas graves" },
+      { value: 10, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
+      { value: 8, label: "Bom", description: "Serviço confiável e bem executado" },
+      { value: 6, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
+      { value: 2.5, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
     ],
   },
   {
@@ -95,11 +90,10 @@ const surveyQuestions = [
       "Considere o cumprimento dos prazos informados e a clareza na comunicação sobre o status dos certificados.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
-      { value: 4, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
-      { value: 3, label: "Regular", description: "Atrasos ocasionais" },
-      { value: 2, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
-      { value: 1, label: "Péssimo", description: "Problemas graves nos prazos de entrega" },
+      { value: 10, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
+      { value: 8, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
+      { value: 6, label: "Regular", description: "Atrasos ocasionais" },
+      { value: 2.5, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
     ],
   },
   {
@@ -109,8 +103,8 @@ const surveyQuestions = [
       "Sua resposta nos ajuda a medir o nível de satisfação geral com nossos serviços.",
     type: "binary" as const,
     options: [
-      { value: 5, label: "Sim", description: "Recomendo plenamente a Tecnoiso" },
-      { value: 1, label: "Não", description: "Não recomendaria no momento" },
+      { value: 10, label: "Sim", description: "Recomendo plenamente a Tecnoiso" },
+      { value: 2.5, label: "Não", description: "Não recomendaria no momento" },
     ],
   },
 ];
@@ -153,9 +147,10 @@ export default function Survey() {
     setComments({ ...comments, [questionId]: comment });
   };
 
+  // Comentário obrigatório para Regular (6) e Ruim (2.5)
   const isCommentRequired = (questionId: number) => {
     const rating = ratings[questionId];
-    return rating !== undefined && rating <= 2;
+    return rating !== undefined && rating <= 6;
   };
 
   const calculateOverallScore = () => {
@@ -165,17 +160,18 @@ export default function Survey() {
     return sum / ratingValues.length;
   };
 
+  // Categorização baseada na nova escala (10, 8, 6, 2.5)
   const categorizeRating = (rating: number): 'elogio' | 'tratativa' | 'critico' => {
-    if (rating >= 4) return 'elogio';
-    if (rating === 3) return 'tratativa';
-    return 'critico';
+    if (rating >= 8) return 'elogio';      // Ótimo (10) ou Bom (8)
+    if (rating === 6) return 'tratativa';   // Regular (6)
+    return 'critico';                       // Ruim (2.5)
   };
 
   const getResolutionDeadline = (rating: number): string | null => {
-    if (rating <= 2) {
-      return new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
-    } else if (rating === 3) {
-      return new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
+    if (rating <= 2.5) {
+      return new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(); // Ruim: 3 dias
+    } else if (rating === 6) {
+      return new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(); // Regular: 15 dias
     }
     return null;
   };
@@ -207,7 +203,7 @@ export default function Survey() {
     
     try {
       const overallScore = calculateOverallScore();
-      const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
+      const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2.5);
       const initialStatus = hasCriticalIssues ? "pending" : "resolved";
 
       // Gerar UUID no frontend para não depender de SELECT
@@ -447,12 +443,12 @@ export default function Survey() {
                         const isHovered = hoveredRating === option.value;
                         const isActive = isSelected || isHovered;
                         
+                        // Nova escala: Ótimo=10, Bom=8, Regular=6, Ruim=2.5
                         const gifMap: Record<number, string> = {
-                          5: apaixonadoGif,
-                          4: felizGif, 
-                          3: entediadoGif,
-                          2: tristeGif,
-                          1: nervosoGif
+                          10: apaixonadoGif,   // Ótimo
+                          8: felizGif,         // Bom
+                          6: entediadoGif,     // Regular
+                          2.5: nervosoGif      // Ruim
                         };
                         
                         return (

@@ -367,23 +367,22 @@ export default function Dashboard() {
       .sort((a, b) => b.nota - a.nota);
   };
 
+  // Nova escala: Ótimo=10, Bom=8, Regular=6, Ruim=2.5
   const getRatingDistribution = () => {
-    const distribution = { pessimo: 0, ruim: 0, regular: 0, bom: 0, excelente: 0 };
+    const distribution = { ruim: 0, regular: 0, bom: 0, otimo: 0 };
     
     allSurveyItems.forEach(item => {
-      if (item.rating === 1) distribution.pessimo++;
-      else if (item.rating === 2) distribution.ruim++;
-      else if (item.rating === 3) distribution.regular++;
-      else if (item.rating === 4) distribution.bom++;
-      else if (item.rating === 5) distribution.excelente++;
+      if (item.rating <= 2.5) distribution.ruim++;
+      else if (item.rating === 6) distribution.regular++;
+      else if (item.rating === 8) distribution.bom++;
+      else if (item.rating >= 10) distribution.otimo++;
     });
 
     return [
-      { name: 'Péssimo (1)', value: distribution.pessimo, color: COLORS.red },
-      { name: 'Ruim (2)', value: distribution.ruim, color: '#ff5722' },
-      { name: 'Regular (3)', value: distribution.regular, color: COLORS.yellow },
-      { name: 'Bom (4)', value: distribution.bom, color: '#8bc34a' },
-      { name: 'Excelente (5)', value: distribution.excelente, color: COLORS.green }
+      { name: 'Ruim (2.5)', value: distribution.ruim, color: COLORS.red },
+      { name: 'Regular (6)', value: distribution.regular, color: COLORS.yellow },
+      { name: 'Bom (8)', value: distribution.bom, color: '#8bc34a' },
+      { name: 'Ótimo (10)', value: distribution.otimo, color: COLORS.green }
     ].filter(item => item.value > 0);
   };
 
@@ -413,11 +412,21 @@ export default function Dashboard() {
     return (total / surveys.length).toFixed(1);
   };
 
+  // Taxa de resolução considera APENAS itens críticos
   const getResolutionRate = () => {
     const totalCriticalItems = allSurveyItems.filter(i => i.is_critical).length;
     if (totalCriticalItems === 0) return "100.0";
     const resolvedCriticalItems = allSurveyItems.filter(i => i.is_critical && i.resolved_at).length;
     return ((resolvedCriticalItems / totalCriticalItems) * 100).toFixed(1);
+  };
+
+  // Contagem de itens resolvidos (apenas críticos)
+  const getResolvedCriticalItemsCount = () => {
+    return allSurveyItems.filter(i => i.is_critical && i.resolved_at).length;
+  };
+
+  const getTotalCriticalItemsCount = () => {
+    return allSurveyItems.filter(i => i.is_critical).length;
   };
 
   const handleExportExcel = () => {
