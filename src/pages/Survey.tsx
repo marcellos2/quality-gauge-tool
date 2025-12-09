@@ -1,6 +1,6 @@
-// Survey.tsx - Escala: Ótimo(10), Bom(8), Regular(6), Ruim(2.5)
-// Comentário obrigatório para Regular e Ruim
-// Meta: 8.5
+// Survey.tsx COMPLETO ATUALIZADO - CORRIGIDO
+// Comentário obrigatório apenas para avaliações Ruim (2) ou Péssimo (1)
+
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,8 @@ import apaixonadoGif from "@/assets/apaixonado.gif";
 import entediadoGif from "@/assets/entediado.gif";
 import felizGif from "@/assets/feliz.gif";
 import nervosoGif from "@/assets/nervoso.gif";
+import tristeGif from "@/assets/triste.gif";
 
-// Nova escala: Ótimo=10, Bom=8, Regular=6, Ruim=2.5 (Regular e Ruim obrigatórios)
 const surveyQuestions = [
   {
     id: 1,
@@ -26,10 +26,11 @@ const surveyQuestions = [
       "Considere fatores como clareza das informações, tempo de resposta e disponibilidade da equipe.",
     type: "level" as const,
     options: [
-      { value: 10, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
-      { value: 8, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
-      { value: 6, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
-      { value: 2.5, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
+      { value: 5, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
+      { value: 4, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
+      { value: 3, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
+      { value: 2, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
+      { value: 1, label: "Péssimo", description: "Problemas graves de comunicação e atendimento" },
     ],
   },
   {
@@ -38,10 +39,11 @@ const surveyQuestions = [
     description: "Avalie cordialidade, atenção e disposição para ajudar.",
     type: "level" as const,
     options: [
-      { value: 10, label: "Ótimo", description: "Atendimento cordial e prestativo" },
-      { value: 8, label: "Bom", description: "Atendimento adequado e educado" },
-      { value: 6, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
-      { value: 2.5, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
+      { value: 5, label: "Ótimo", description: "Atendimento cordial e prestativo" },
+      { value: 4, label: "Bom", description: "Atendimento adequado e educado" },
+      { value: 3, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
+      { value: 2, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
+      { value: 1, label: "Péssimo", description: "Atendimento inadequado e problemas graves" },
     ],
   },
   {
@@ -51,10 +53,11 @@ const surveyQuestions = [
       "Considere prazos, comunicação sobre status e cuidado com os equipamentos.",
     type: "level" as const,
     options: [
-      { value: 10, label: "Ótimo", description: "Processos rápidos e organizados" },
-      { value: 8, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
-      { value: 6, label: "Regular", description: "Atrasos ou falhas pontuais" },
-      { value: 2.5, label: "Ruim", description: "Processos lentos ou desorganizados" },
+      { value: 5, label: "Ótimo", description: "Processos rápidos e organizados" },
+      { value: 4, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
+      { value: 3, label: "Regular", description: "Atrasos ou falhas pontuais" },
+      { value: 2, label: "Ruim", description: "Processos lentos ou desorganizados" },
+      { value: 1, label: "Péssimo", description: "Problemas graves de logística" },
     ],
   },
   {
@@ -64,10 +67,11 @@ const surveyQuestions = [
       "Leve em conta a qualidade técnica, o estado de conservação e o cuidado na devolução.",
     type: "level" as const,
     options: [
-      { value: 10, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
-      { value: 8, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
-      { value: 6, label: "Regular", description: "Pequenos pontos de melhoria" },
-      { value: 2.5, label: "Ruim", description: "Serviço insatisfatório ou equipamentos com problemas" },
+      { value: 5, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
+      { value: 4, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
+      { value: 3, label: "Regular", description: "Pequenos pontos de melhoria" },
+      { value: 2, label: "Ruim", description: "Serviço insatisfatório ou equipamentos com problemas" },
+      { value: 1, label: "Péssimo", description: "Equipamentos devolvidos sujos ou danificados" },
     ],
   },
   {
@@ -77,10 +81,11 @@ const surveyQuestions = [
       "Avalie precisão, qualidade técnica e aparência final dos equipamentos calibrados.",
     type: "level" as const,
     options: [
-      { value: 10, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
-      { value: 8, label: "Bom", description: "Serviço confiável e bem executado" },
-      { value: 6, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
-      { value: 2.5, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
+      { value: 5, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
+      { value: 4, label: "Bom", description: "Serviço confiável e bem executado" },
+      { value: 3, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
+      { value: 2, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
+      { value: 1, label: "Péssimo", description: "Serviço inadequado com problemas graves" },
     ],
   },
   {
@@ -90,10 +95,11 @@ const surveyQuestions = [
       "Considere o cumprimento dos prazos informados e a clareza na comunicação sobre o status dos certificados.",
     type: "level" as const,
     options: [
-      { value: 10, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
-      { value: 8, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
-      { value: 6, label: "Regular", description: "Atrasos ocasionais" },
-      { value: 2.5, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
+      { value: 5, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
+      { value: 4, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
+      { value: 3, label: "Regular", description: "Atrasos ocasionais" },
+      { value: 2, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
+      { value: 1, label: "Péssimo", description: "Problemas graves nos prazos de entrega" },
     ],
   },
   {
@@ -103,8 +109,8 @@ const surveyQuestions = [
       "Sua resposta nos ajuda a medir o nível de satisfação geral com nossos serviços.",
     type: "binary" as const,
     options: [
-      { value: 10, label: "Sim", description: "Recomendo plenamente a Tecnoiso" },
-      { value: 2.5, label: "Não", description: "Não recomendaria no momento" },
+      { value: 5, label: "Sim", description: "Recomendo plenamente a Tecnoiso" },
+      { value: 1, label: "Não", description: "Não recomendaria no momento" },
     ],
   },
 ];
@@ -147,10 +153,9 @@ export default function Survey() {
     setComments({ ...comments, [questionId]: comment });
   };
 
-  // Comentário obrigatório para Regular (6) e Ruim (2.5)
   const isCommentRequired = (questionId: number) => {
     const rating = ratings[questionId];
-    return rating !== undefined && rating <= 6;
+    return rating !== undefined && rating <= 2;
   };
 
   const calculateOverallScore = () => {
@@ -160,18 +165,17 @@ export default function Survey() {
     return sum / ratingValues.length;
   };
 
-  // Categorização baseada na nova escala (10, 8, 6, 2.5)
   const categorizeRating = (rating: number): 'elogio' | 'tratativa' | 'critico' => {
-    if (rating >= 8) return 'elogio';      // Ótimo (10) ou Bom (8)
-    if (rating === 6) return 'tratativa';   // Regular (6)
-    return 'critico';                       // Ruim (2.5)
+    if (rating >= 4) return 'elogio';
+    if (rating === 3) return 'tratativa';
+    return 'critico';
   };
 
   const getResolutionDeadline = (rating: number): string | null => {
-    if (rating <= 2.5) {
-      return new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(); // Ruim: 3 dias
-    } else if (rating === 6) {
-      return new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(); // Regular: 15 dias
+    if (rating <= 2) {
+      return new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    } else if (rating === 3) {
+      return new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
     }
     return null;
   };
@@ -203,7 +207,7 @@ export default function Survey() {
     
     try {
       const overallScore = calculateOverallScore();
-      const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2.5);
+      const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
       const initialStatus = hasCriticalIssues ? "pending" : "resolved";
 
       // Gerar UUID no frontend para não depender de SELECT
@@ -266,11 +270,13 @@ export default function Survey() {
           
           if (emailError) {
             console.error("Erro ao enviar notificação por email:", emailError);
+            // Não bloqueia o fluxo se o email falhar
           } else {
             console.log("Email de notificação enviado com sucesso:", emailData);
           }
         } catch (emailError) {
           console.error("Exceção ao enviar notificação:", emailError);
+          // Não bloqueia o fluxo se o email falhar
         }
       }
 
@@ -435,20 +441,27 @@ export default function Survey() {
                     </p>
                   </div>
 
-                  {/* Sistema de Avaliação com Emojis */}
+                  {/* Sistema de Avaliação com Emojis em Onda */}
                   <div className="py-6">
-                    <div className="flex justify-center gap-3 sm:gap-6">
+                    <div className="flex justify-center gap-3 sm:gap-6 mb-8">
                       {currentQuestion.options.map((option) => {
                         const isSelected = ratings[currentQuestion.id] === option.value;
                         const isHovered = hoveredRating === option.value;
-                        const isActive = isSelected || isHovered;
                         
-                        // Nova escala: Ótimo=10, Bom=8, Regular=6, Ruim=2.5
                         const gifMap: Record<number, string> = {
-                          10: apaixonadoGif,   // Ótimo
-                          8: felizGif,         // Bom
-                          6: entediadoGif,     // Regular
-                          2.5: nervosoGif      // Ruim
+                          5: apaixonadoGif,
+                          4: felizGif, 
+                          3: entediadoGif,
+                          2: tristeGif,
+                          1: nervosoGif
+                        };
+
+                        const colorMap: Record<number, string> = {
+                          5: "from-green-600 to-green-700",
+                          4: "from-green-500 to-green-600",
+                          3: "from-yellow-500 to-yellow-600",
+                          2: "from-orange-500 to-orange-600",
+                          1: "from-red-600 to-red-700"
                         };
                         
                         return (
@@ -464,33 +477,37 @@ export default function Survey() {
                               className={`
                                 w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center
                                 rounded-full overflow-hidden
-                                transition-all duration-500 ease-out
+                                transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)]
                                 ${isSelected ? 'scale-[1.3]' : ''}
                                 ${isHovered && !isSelected ? 'scale-110' : ''}
-                                ${!isHovered && !isSelected ? 'scale-90 opacity-70' : ''}
+                                ${!isHovered && !isSelected ? 'scale-90 opacity-60' : ''}
                               `}
+                              style={{
+                                background: 'transparent',
+                              }}
                             >
                               <img 
                                 src={gifMap[option.value]}
                                 alt={option.label}
-                                className="w-full h-full object-cover pointer-events-none transition-all duration-500 ease-out"
+                                className="w-full h-full object-cover pointer-events-none transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
                                 style={{
-                                  filter: isActive
-                                    ? 'brightness(1.15) drop-shadow(0 0 20px rgba(255,255,255,0.5))' 
-                                    : 'brightness(0.85)',
+                                  filter: isSelected || isHovered 
+                                    ? 'grayscale(0%) brightness(1.1) drop-shadow(0 0 15px rgba(255,255,255,0.4))' 
+                                    : 'grayscale(100%) brightness(0.7)',
+                                  transform: isSelected ? 'scale(1.05)' : isHovered ? 'scale(1.02)' : 'scale(1)',
                                 }}
                               />
                             </div>
 
                             {isSelected && (
-                              <div className="absolute inset-0 bg-white/20 opacity-30 blur-xl rounded-full animate-pulse" />
+                              <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-15 blur-2xl rounded-full`} />
                             )}
 
                             <p className={`
-                              text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-300
+                              text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-500
                               ${isSelected ? 'text-white scale-105 font-bold' : ''}
                               ${isHovered && !isSelected ? 'text-white scale-100' : ''}
-                              ${!isHovered && !isSelected ? 'text-white/50' : ''}
+                              ${!isHovered && !isSelected ? 'text-white/40' : ''}
                             `}>
                               {option.label}
                             </p>
@@ -498,7 +515,29 @@ export default function Survey() {
                         );
                       })}
                     </div>
+
+
+                    {(hoveredRating || ratings[currentQuestion.id]) && (
+                      <div className={`
+                        p-4 rounded-lg border-2 border-white/20 transition-all duration-300
+                        ${(hoveredRating || ratings[currentQuestion.id] || 0) >= 4
+                          ? 'bg-gradient-to-r from-green-600/20 to-green-700/20'
+                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 3
+                          ? 'bg-gradient-to-r from-yellow-500/20 to-yellow-600/20'
+                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 2
+                          ? 'bg-gradient-to-r from-orange-500/20 to-orange-600/20'
+                          : 'bg-gradient-to-r from-red-600/20 to-red-700/20'
+                        }
+                      `}>
+                        <p className="text-white text-center font-medium text-sm sm:text-base">
+                          {currentQuestion.options.find(
+                            opt => opt.value === (hoveredRating || ratings[currentQuestion.id])
+                          )?.description}
+                        </p>
+                      </div>
+                    )}
                   </div>
+
 
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">

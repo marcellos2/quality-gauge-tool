@@ -3,12 +3,6 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import tecnisoLogo from '@/assets/tec+original.png';
 
-// Nova escala: Ótimo=10, Bom=8, Regular=6, Ruim=2.5
-// Meta: 8.5
-// Crítico: Ruim (2.5) - obrigatório comentário
-// Tratativa: Regular (6) - obrigatório comentário
-// Elogio: Bom (8) e Ótimo (10)
-
 interface SurveyResponse {
   id: string;
   client_name: string;
@@ -36,40 +30,31 @@ interface SurveyItem {
 
 export type ExportFilter = 'all' | 'critical' | 'non-critical';
 
-// Nova escala: Ótimo=10, Bom=8, Regular=6, Ruim=2.5
 const getRatingEmoji = (rating: number): string => {
-  if (rating >= 10) return '😍 Ótimo';
-  if (rating === 8) return '😊 Bom';
-  if (rating === 6) return '😐 Regular';
-  return '😕 Ruim';
-};
-
-const getRatingLabel = (rating: number): string => {
-  if (rating >= 10) return 'Ótimo (10)';
-  if (rating === 8) return 'Bom (8)';
-  if (rating === 6) return 'Regular (6)';
-  return 'Ruim (2.5)';
+  if (rating === 5) return '😍 Excelente';
+  if (rating === 4) return '😊 Bom';
+  if (rating === 3) return '😐 Neutro';
+  if (rating === 2) return '😕 Ruim';
+  return '😠 Crítico';
 };
 
 const getStatus = (item: SurveyItem): { label: string; type: 'critical' | 'pending' | 'resolved' } => {
-  // Notas >= 8 (Bom e Ótimo) são consideradas resolvidas automaticamente
-  if (item.rating >= 8) {
+  // Notas >= 3 são consideradas resolvidas automaticamente
+  if (item.rating >= 3) {
     return { label: 'Resolvido', type: 'resolved' };
   }
   
-  // Ruim (2.5) - crítico
-  if (item.rating <= 2.5) {
-    if (item.resolved_at) {
-      return { label: 'Resolvido', type: 'resolved' };
-    }
-    return { label: 'Crítico', type: 'critical' };
-  }
-  
-  // Regular (6) - tratativa/pendente
+  // Notas 1 e 2 - verificar se foram resolvidas manualmente
   if (item.resolved_at) {
     return { label: 'Resolvido', type: 'resolved' };
   }
-  return { label: 'Tratativa', type: 'pending' };
+  
+  // Notas 1 e 2 não resolvidas são críticas/pendentes
+  if (item.rating === 1) {
+    return { label: 'Crítico', type: 'critical' };
+  }
+  
+  return { label: 'Pendente', type: 'pending' };
 };
 
 const filterData = (
@@ -95,11 +80,11 @@ const filterData = (
   const surveyIds = new Set(filteredSurveys.map(s => s.id));
   let filteredItems = items.filter(item => surveyIds.has(item.survey_response_id));
 
-  // Apply critical filter - Ruim (2.5) é crítico
+  // Apply critical filter - APENAS notas 1 e 2 (péssimo e ruim)
   if (filter === 'critical') {
-    filteredItems = filteredItems.filter(item => item.rating <= 2.5);
+    filteredItems = filteredItems.filter(item => item.rating <= 2);
   } else if (filter === 'non-critical') {
-    filteredItems = filteredItems.filter(item => item.rating >= 6);
+    filteredItems = filteredItems.filter(item => item.rating >= 3);
   }
 
   return { filteredSurveys, filteredItems };
@@ -125,15 +110,15 @@ export const exportToExcel = (
         'Email': survey?.client_email || '-',
         'Questão': item.question_text,
         'Nota': item.rating,
-        'Avaliação': getRatingLabel(item.rating),
+        'Avaliação': getRatingEmoji(item.rating),
         'Comentário': item.comment || '-',
         'Status': status.label,
-        'Data Resolução': item.rating >= 8 
+        'Data Resolução': item.rating >= 3 
           ? new Date(item.created_at).toLocaleDateString('pt-BR') + ' (Auto)'
           : item.resolved_at 
           ? new Date(item.resolved_at).toLocaleDateString('pt-BR')
           : '-',
-        'Notas de Resolução': item.rating >= 8 
+        'Notas de Resolução': item.rating >= 3 
           ? 'Avaliação positiva - resolvido automaticamente'
           : item.resolution_notes || '-',
         'Nota Geral': survey?.overall_score?.toFixed(2) || '-'
@@ -144,46 +129,36 @@ export const exportToExcel = (
   const wb = XLSX.utils.book_new();
 
   if (filter === 'all') {
-    // Create separate sheets for critical, treatment and positive
-    const criticalItems = filteredItems.filter(item => item.rating <= 2.5); // Ruim
-    const treatmentItems = filteredItems.filter(item => item.rating === 6); // Regular
-    const positiveItems = filteredItems.filter(item => item.rating >= 8); // Bom e Ótimo
+    // Create separate sheets for critical and non-critical
+    const criticalItems = filteredItems.filter(item => item.rating <= 2); // Apenas notas 1 e 2
+    const nonCriticalItems = filteredItems.filter(item => item.rating >= 3); // Notas 3, 4 e 5
 
     if (criticalItems.length > 0) {
       const criticalData = prepareData(criticalItems);
       const wsCritical = XLSX.utils.json_to_sheet(criticalData);
       setColumnWidths(wsCritical);
-      XLSX.utils.book_append_sheet(wb, wsCritical, 'Críticos (Ruim)');
+      XLSX.utils.book_append_sheet(wb, wsCritical, 'Críticos');
     }
 
-    if (treatmentItems.length > 0) {
-      const treatmentData = prepareData(treatmentItems);
-      const wsTreatment = XLSX.utils.json_to_sheet(treatmentData);
-      setColumnWidths(wsTreatment);
-      XLSX.utils.book_append_sheet(wb, wsTreatment, 'Tratativas (Regular)');
-    }
-
-    if (positiveItems.length > 0) {
-      const positiveData = prepareData(positiveItems);
-      const wsPositive = XLSX.utils.json_to_sheet(positiveData);
-      setColumnWidths(wsPositive);
-      XLSX.utils.book_append_sheet(wb, wsPositive, 'Elogios (Bom-Ótimo)');
+    if (nonCriticalItems.length > 0) {
+      const nonCriticalData = prepareData(nonCriticalItems);
+      const wsNonCritical = XLSX.utils.json_to_sheet(nonCriticalData);
+      setColumnWidths(wsNonCritical);
+      XLSX.utils.book_append_sheet(wb, wsNonCritical, 'Não Críticos');
     }
 
     // Summary sheet
     const resolvedCount = filteredItems.filter(i => {
-      // Conta como resolvido: nota >= 8 OU resolved_at preenchido
-      return i.rating >= 8 || i.resolved_at !== null;
+      // Conta como resolvido: nota >= 3 OU resolved_at preenchido
+      return i.rating >= 3 || i.resolved_at !== null;
     }).length;
 
     const summaryData = [
       { 'Métrica': 'Total de Pesquisas', 'Valor': filteredSurveys.length },
       { 'Métrica': 'Total de Avaliações', 'Valor': filteredItems.length },
-      { 'Métrica': 'Críticos - Ruim (2.5)', 'Valor': criticalItems.length },
-      { 'Métrica': 'Tratativas - Regular (6)', 'Valor': treatmentItems.length },
-      { 'Métrica': 'Elogios - Bom/Ótimo (8-10)', 'Valor': positiveItems.length },
+      { 'Métrica': 'Itens Críticos (Notas 1-2)', 'Valor': criticalItems.length },
+      { 'Métrica': 'Itens Não Críticos (Notas 3-5)', 'Valor': nonCriticalItems.length },
       { 'Métrica': 'Itens Resolvidos', 'Valor': resolvedCount },
-      { 'Métrica': 'Meta', 'Valor': '8.5' },
       { 'Métrica': 'Nota Média', 'Valor': filteredSurveys.length > 0 
         ? (filteredSurveys.reduce((sum, s) => sum + (s.overall_score || 0), 0) / filteredSurveys.length).toFixed(2)
         : '0' },
@@ -213,7 +188,7 @@ const setColumnWidths = (ws: XLSX.WorkSheet) => {
     { wch: 20 }, // Empresa
     { wch: 25 }, // Email
     { wch: 40 }, // Questão
-    { wch: 8 },  // Nota
+    { wch: 6 },  // Nota
     { wch: 15 }, // Avaliação
     { wch: 30 }, // Comentário
     { wch: 12 }, // Status
@@ -250,12 +225,12 @@ export const exportToPDF = async (
   // Title
   doc.setFontSize(20);
   doc.setTextColor(31, 41, 55);
-  const filterTitle = filter === 'all' ? 'Relatório Completo - FRSGQ 026' : 
-                      filter === 'critical' ? 'Relatório - Itens Críticos (Ruim - 2.5)' : 
-                      'Relatório - Itens Não Críticos (Regular/Bom/Ótimo)';
+  const filterTitle = filter === 'all' ? 'Relatório Completo' : 
+                      filter === 'critical' ? 'Relatório - Itens Críticos (Notas 1-2)' : 
+                      'Relatório - Itens Não Críticos (Notas 3-5)';
   doc.text(filterTitle, pageWidth / 2, 20, { align: 'center' });
 
-  // Subtitle with date range and scale info
+  // Subtitle with date range
   doc.setFontSize(10);
   doc.setTextColor(107, 114, 128);
   const dateRange = startDate && endDate 
@@ -266,30 +241,26 @@ export const exportToPDF = async (
     ? `Até: ${new Date(endDate).toLocaleDateString('pt-BR')}`
     : 'Todos os registros';
   doc.text(dateRange, pageWidth / 2, 28, { align: 'center' });
-  doc.text(`Escala: Ótimo(10) | Bom(8) | Regular(6) | Ruim(2.5) - Meta: 8.5`, pageWidth / 2, 33, { align: 'center' });
-  doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`, pageWidth / 2, 38, { align: 'center' });
+  doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`, pageWidth / 2, 33, { align: 'center' });
 
   // Summary box
-  const criticalCount = filteredItems.filter(i => i.rating <= 2.5).length; // Ruim
-  const treatmentCount = filteredItems.filter(i => i.rating === 6).length; // Regular
-  const positiveCount = filteredItems.filter(i => i.rating >= 8).length; // Bom e Ótimo
-  const resolvedCount = filteredItems.filter(i => i.rating >= 8 || i.resolved_at !== null).length;
+  const criticalCount = filteredItems.filter(i => i.rating <= 2).length; // Apenas notas 1 e 2
+  const resolvedCount = filteredItems.filter(i => i.rating >= 3 || i.resolved_at !== null).length;
   const avgScore = filteredSurveys.length > 0 
     ? (filteredSurveys.reduce((sum, s) => sum + (s.overall_score || 0), 0) / filteredSurveys.length).toFixed(2)
     : '0';
 
   doc.setFillColor(248, 250, 252);
-  doc.roundedRect(14, 42, pageWidth - 28, 18, 3, 3, 'F');
+  doc.roundedRect(14, 38, pageWidth - 28, 18, 3, 3, 'F');
   
   doc.setFontSize(9);
   doc.setTextColor(31, 41, 55);
-  const summaryY = 52;
-  doc.text(`Pesquisas: ${filteredSurveys.length}`, 20, summaryY);
-  doc.text(`Avaliações: ${filteredItems.length}`, 60, summaryY);
-  doc.text(`Críticos(2.5): ${criticalCount}`, 100, summaryY);
-  doc.text(`Tratativas(6): ${treatmentCount}`, 145, summaryY);
-  doc.text(`Elogios(8-10): ${positiveCount}`, 190, summaryY);
-  doc.text(`Nota Média: ${avgScore}`, 240, summaryY);
+  const summaryY = 48;
+  doc.text(`Total Pesquisas: ${filteredSurveys.length}`, 20, summaryY);
+  doc.text(`Avaliações: ${filteredItems.length}`, 70, summaryY);
+  doc.text(`Críticos (1-2): ${criticalCount}`, 120, summaryY);
+  doc.text(`Resolvidos: ${resolvedCount}`, 170, summaryY);
+  doc.text(`Nota Média: ${avgScore}`, 220, summaryY);
 
   // Table data
   const tableData = filteredItems.map(item => {
@@ -298,7 +269,7 @@ export const exportToPDF = async (
     
     // Data de resolução
     let resolutionDate = '-';
-    if (item.rating >= 8) {
+    if (item.rating >= 3) {
       resolutionDate = new Date(item.created_at).toLocaleDateString('pt-BR') + ' (Auto)';
     } else if (item.resolved_at) {
       resolutionDate = new Date(item.resolved_at).toLocaleDateString('pt-BR');
@@ -320,7 +291,7 @@ export const exportToPDF = async (
   autoTable(doc, {
     head: [['Data', 'Cliente', 'Empresa', 'Questão', 'Nota', 'Aval.', 'Status', 'Resolução']],
     body: tableData,
-    startY: 64,
+    startY: 60,
     styles: {
       fontSize: 8,
       cellPadding: 2,
@@ -350,7 +321,7 @@ export const exportToPDF = async (
         if (status === 'Crítico') {
           data.cell.styles.fillColor = [255, 205, 210];
           data.cell.styles.textColor = [183, 28, 28];
-        } else if (status === 'Tratativa') {
+        } else if (status === 'Pendente') {
           data.cell.styles.fillColor = [255, 249, 196];
           data.cell.styles.textColor = [245, 127, 23];
         } else if (status === 'Resolvido') {
@@ -358,20 +329,17 @@ export const exportToPDF = async (
           data.cell.styles.textColor = [27, 94, 32];
         }
       }
-      // Color rating cells based on value - Nova escala
+      // Color rating cells based on value
       if (data.section === 'body' && data.column.index === 4) {
-        const rating = parseFloat(data.cell.raw as string);
-        if (rating <= 2.5) {
-          // Ruim - Vermelho
+        const rating = parseInt(data.cell.raw as string);
+        if (rating <= 2) {
           data.cell.styles.fillColor = [255, 205, 210];
           data.cell.styles.textColor = [183, 28, 28];
           data.cell.styles.fontStyle = 'bold';
-        } else if (rating === 6) {
-          // Regular - Amarelo
+        } else if (rating === 3) {
           data.cell.styles.fillColor = [255, 249, 196];
           data.cell.styles.textColor = [245, 127, 23];
         } else {
-          // Bom/Ótimo (8-10) - Verde
           data.cell.styles.fillColor = [200, 230, 201];
           data.cell.styles.textColor = [27, 94, 32];
         }
@@ -383,7 +351,7 @@ export const exportToPDF = async (
       doc.setFontSize(8);
       doc.setTextColor(156, 163, 175);
       doc.text(
-        `Página ${data.pageNumber} de ${pageNumber} - Tecnoiso Sistema de Qualidade - FRSGQ 026`,
+        `Página ${data.pageNumber} de ${pageNumber} - Tecnoiso Sistema de Qualidade`,
         pageWidth / 2,
         pageHeight - 10,
         { align: 'center' }
@@ -392,7 +360,7 @@ export const exportToPDF = async (
   });
 
   const filterLabel = filter === 'all' ? 'Completo' : filter === 'critical' ? 'Criticos' : 'NaoCriticos';
-  const fileName = `FRSGQ026_Tecnoiso_${filterLabel}_${startDate || 'inicio'}_a_${endDate || 'hoje'}.pdf`;
+  const fileName = `Relatorio_Tecnoiso_${filterLabel}_${startDate || 'inicio'}_a_${endDate || 'hoje'}.pdf`;
   
   doc.save(fileName);
   return true;
