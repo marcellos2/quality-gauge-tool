@@ -49,7 +49,6 @@ interface SurveyItem {
   created_at: string;
 }
 
-// Cores Tecnoiso
 const COLORS = {
   red: '#e53935',
   black: '#1a1a1a',
@@ -78,12 +77,10 @@ export default function Dashboard() {
   const [exportFilter, setExportFilter] = useState<ExportFilter>('all');
   const [isExporting, setIsExporting] = useState(false);
   
-  // Search and filter states
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [itemFilter, setItemFilter] = useState<string>("all");
   
-  // Delete confirmation
   const [surveyToDelete, setSurveyToDelete] = useState<SurveyResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -151,7 +148,6 @@ export default function Dashboard() {
     
     setIsDeleting(true);
     try {
-      // Delete survey items first
       const { error: itemsError } = await supabase
         .from("survey_items")
         .delete()
@@ -159,7 +155,6 @@ export default function Dashboard() {
       
       if (itemsError) throw itemsError;
 
-      // Then delete the survey response
       const { error: surveyError } = await supabase
         .from("survey_responses")
         .delete()
@@ -233,7 +228,6 @@ export default function Dashboard() {
 
     toast.success("Item resolvido com sucesso!");
     
-    // Send resolution email
     try {
       await supabase.functions.invoke("send-resolution-email", {
         body: {
@@ -257,7 +251,6 @@ export default function Dashboard() {
     navigate("/auth");
   };
 
-  // Filter surveys based on search and filters
   const getFilteredSurveys = () => {
     return surveys.filter(survey => {
       const matchesSearch = searchTerm === "" || 
@@ -274,7 +267,6 @@ export default function Dashboard() {
     });
   };
 
-  // Filter items within a survey
   const getFilteredSurveyItems = () => {
     return surveyItems.filter(item => {
       if (itemFilter === "all") return true;
@@ -288,7 +280,6 @@ export default function Dashboard() {
   const getCriticalSurveys = () => surveys.filter(s => s.has_critical_issues);
   const getPendingSurveys = () => surveys.filter(s => s.status === "pending");
   
-  // Total de clientes únicos (não total de pontos)
   const getTotalClients = () => {
     const uniqueClients = new Set(surveys.map(s => `${s.client_name}-${s.company}`));
     return uniqueClients.size;
@@ -302,8 +293,6 @@ export default function Dashboard() {
     });
   };
 
-  // ========== CÁLCULOS DOS GRÁFICOS ==========
-  
   const getSatisfactionTrend = () => {
     const monthsData: Record<string, { total: number; count: number }> = {};
     const now = new Date();
@@ -368,22 +357,20 @@ export default function Dashboard() {
   };
 
   const getRatingDistribution = () => {
-    const distribution = { pessimo: 0, ruim: 0, regular: 0, bom: 0, excelente: 0 };
+    const distribution = { ruim: 0, regular: 0, bom: 0, otimo: 0 };
     
     allSurveyItems.forEach(item => {
-      if (item.rating === 1) distribution.pessimo++;
-      else if (item.rating === 2) distribution.ruim++;
-      else if (item.rating === 3) distribution.regular++;
-      else if (item.rating === 4) distribution.bom++;
-      else if (item.rating === 5) distribution.excelente++;
+      if (item.rating === 2.5) distribution.ruim++;
+      else if (item.rating === 6) distribution.regular++;
+      else if (item.rating === 8) distribution.bom++;
+      else if (item.rating === 10) distribution.otimo++;
     });
 
     return [
-      { name: 'Péssimo (1)', value: distribution.pessimo, color: COLORS.red },
-      { name: 'Ruim (2)', value: distribution.ruim, color: '#ff5722' },
-      { name: 'Regular (3)', value: distribution.regular, color: COLORS.yellow },
-      { name: 'Bom (4)', value: distribution.bom, color: '#8bc34a' },
-      { name: 'Excelente (5)', value: distribution.excelente, color: COLORS.green }
+      { name: 'Ruim (2.5)', value: distribution.ruim, color: COLORS.red },
+      { name: 'Regular (6)', value: distribution.regular, color: COLORS.yellow },
+      { name: 'Bom (8)', value: distribution.bom, color: '#8bc34a' },
+      { name: 'Ótimo (10)', value: distribution.otimo, color: COLORS.green }
     ].filter(item => item.value > 0);
   };
 
@@ -460,7 +447,6 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-muted flex">
-      {/* Sidebar - Professional Dark Theme */}
       <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-secondary text-secondary-foreground transition-all duration-300 flex flex-col`}>
         <div className="p-4 border-b border-sidebar-border flex items-center justify-between">
           {sidebarOpen && (
@@ -515,9 +501,7 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      {/* Main Content */}
       <main className="flex-1 overflow-auto">
-        {/* Header */}
         <header className="bg-card border-b sticky top-0 z-40">
           <div className="px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
@@ -554,7 +538,6 @@ export default function Dashboard() {
             </div>
           ) : (
             <>
-              {/* Overview Tab */}
               {activeTab === "overview" && (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -613,7 +596,7 @@ export default function Dashboard() {
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Satisfação</p>
-                          <p className="text-2xl font-bold text-blue-600">{getOverallAverageScore()}<span className="text-sm font-normal">/5</span></p>
+                          <p className="text-2xl font-bold text-blue-600">{getOverallAverageScore()}<span className="text-sm font-normal">/10</span></p>
                         </div>
                       </div>
                     </Card>
@@ -636,7 +619,7 @@ export default function Dashboard() {
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                             <XAxis dataKey="mes" stroke="#666" />
-                            <YAxis domain={[0, 5]} stroke="#666" />
+                            <YAxis domain={[0, 10]} stroke="#666" />
                             <Tooltip 
                               contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
                             />
@@ -683,10 +666,8 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {/* Surveys Tab */}
               {activeTab === "surveys" && (
                 <div className="space-y-6">
-                  {/* Search and Filters */}
                   <Card className="p-4">
                     <div className="flex flex-col md:flex-row gap-4">
                       <div className="flex-1 relative">
@@ -713,12 +694,10 @@ export default function Dashboard() {
                     </div>
                   </Card>
 
-                  {/* Results count */}
                   <div className="text-sm text-muted-foreground">
                     Mostrando {filteredSurveys.length} de {surveys.length} pesquisas
                   </div>
 
-                  {/* Survey List */}
                   <div className="space-y-4">
                     {filteredSurveys.length > 0 ? (
                       filteredSurveys.map((survey) => (
@@ -755,10 +734,10 @@ export default function Dashboard() {
                                   <div className="bg-muted rounded-full h-2 w-24">
                                     <div 
                                       className="bg-primary rounded-full h-2 transition-all" 
-                                      style={{ width: `${((survey.overall_score || 0) / 5) * 100}%` }}
+                                      style={{ width: `${((survey.overall_score || 0) / 10) * 100}%` }}
                                     />
                                   </div>
-                                  <span className="text-sm font-medium">{survey.overall_score?.toFixed(1)}/5</span>
+                                  <span className="text-sm font-medium">{survey.overall_score?.toFixed(1)}/10</span>
                                 </div>
                               </div>
                             </div>
@@ -787,10 +766,8 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {/* Analytics Tab */}
               {activeTab === "analytics" && (
                 <div className="space-y-6">
-                  {/* KPIs Row */}
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <Card className="p-5 bg-card">
                       <div className="flex items-center justify-between">
@@ -837,13 +814,12 @@ export default function Dashboard() {
 
                   {departmentScores.length > 0 && (
                     <>
-                      {/* Department Performance */}
                       <Card className="p-6">
                         <h3 className="text-xl font-semibold mb-4 text-foreground">Desempenho por Departamento</h3>
                         <ResponsiveContainer width="100%" height={350}>
                           <BarChart data={departmentScores} layout="vertical">
                             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                            <XAxis type="number" domain={[0, 5]} stroke="#666" />
+                            <XAxis type="number" domain={[0, 10]} stroke="#666" />
                             <YAxis dataKey="departamento" type="category" width={100} stroke="#666" />
                             <Tooltip 
                               contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
@@ -854,7 +830,6 @@ export default function Dashboard() {
                         </ResponsiveContainer>
                       </Card>
 
-                      {/* Rating Distribution */}
                       <Card className="p-6">
                         <h3 className="text-xl font-semibold mb-4 text-foreground">Distribuição de Notas</h3>
                         <ResponsiveContainer width="100%" height={300}>
@@ -886,7 +861,6 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {/* Settings Tab */}
               {activeTab === "settings" && (
                 <div className="space-y-6">
                   <Card className="p-6">
@@ -1035,7 +1009,6 @@ export default function Dashboard() {
         </div>
       </main>
 
-      {/* Survey Details Dialog */}
       <Dialog open={!!selectedSurvey} onOpenChange={() => setSelectedSurvey(null)}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
@@ -1054,7 +1027,7 @@ export default function Dashboard() {
               </div>
               <div>
                 <p className="text-muted-foreground">Nota Geral</p>
-                <p className="font-semibold text-foreground">{selectedSurvey?.overall_score?.toFixed(2)}/5.00</p>
+                <p className="font-semibold text-foreground">{selectedSurvey?.overall_score?.toFixed(2)}/10.00</p>
               </div>
               <div>
                 <p className="text-muted-foreground">Data</p>
@@ -1064,7 +1037,6 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {/* Item Filter */}
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-muted-foreground" />
               <Select value={itemFilter} onValueChange={setItemFilter}>
@@ -1098,7 +1070,7 @@ export default function Dashboard() {
                       <h4 className="font-semibold text-sm flex-1 text-foreground">{item.question_text}</h4>
                       <div className="flex gap-2 ml-4">
                         <Badge variant={item.is_critical ? "destructive" : "secondary"}>
-                          {item.rating}/5
+                          {item.rating}/10
                         </Badge>
                         {item.is_critical && <Badge className="bg-primary text-primary-foreground">⚠ Crítico</Badge>}
                       </div>
@@ -1145,7 +1117,6 @@ export default function Dashboard() {
         </DialogContent>
       </Dialog>
 
-      {/* Resolution Dialog */}
       <Dialog open={!!selectedItem} onOpenChange={() => setSelectedItem(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
@@ -1157,7 +1128,7 @@ export default function Dashboard() {
               <Label className="font-semibold text-yellow-800">📋 Questão</Label>
               <p className="text-sm mt-1">{selectedItem?.question_text}</p>
               <div className="flex gap-2 mt-2">
-                <Badge className="bg-primary text-primary-foreground">Nota: {selectedItem?.rating}/5</Badge>
+                <Badge className="bg-primary text-primary-foreground">Nota: {selectedItem?.rating}/10</Badge>
                 {selectedItem?.is_critical && <Badge className="bg-primary text-primary-foreground">⚠ Crítico</Badge>}
               </div>
             </div>
@@ -1205,7 +1176,6 @@ export default function Dashboard() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
       <Dialog open={!!surveyToDelete} onOpenChange={() => setSurveyToDelete(null)}>
         <DialogContent>
           <DialogHeader>
