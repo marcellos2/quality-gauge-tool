@@ -1,5 +1,5 @@
-// Survey.tsx COMPLETO ATUALIZADO - SEM OPÇÃO "PÉSSIMO"
-// Comentário obrigatório apenas para avaliação Ruim (2)
+// Survey.tsx COMPLETO ATUALIZADO - CORRIGIDO
+// Comentário obrigatório apenas para avaliações Ruim (2) ou Péssimo (1)
 
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
@@ -15,82 +15,102 @@ import tecnoIsoLogo from "@/assets/tecnoiso-logo.png";
 import apaixonadoGif from "@/assets/apaixonado.gif";
 import entediadoGif from "@/assets/entediado.gif";
 import felizGif from "@/assets/feliz.gif";
+import nervosoGif from "@/assets/nervoso.gif";
 import tristeGif from "@/assets/triste.gif";
 
 const surveyQuestions = [
   {
     id: 1,
     text: "Área Comercial - Como você avalia o retorno de e-mails, a agilidade nas respostas e o suporte telefônico da nossa equipe comercial?",
+    description:
+      "Considere fatores como clareza das informações, tempo de resposta e disponibilidade da equipe.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo" },
-      { value: 4, label: "Bom" },
-      { value: 3, label: "Regular" },
-      { value: 2, label: "Ruim" },
+      { value: 5, label: "Ótimo", description: "Respostas rápidas e equipe sempre disponível" },
+      { value: 4, label: "Bom", description: "Atendimento satisfatório, com boa comunicação" },
+      { value: 3, label: "Regular", description: "Algumas respostas demoradas ou incompletas" },
+      { value: 2, label: "Ruim", description: "Dificuldade de contato ou suporte insatisfatório" },
+      { value: 1, label: "Péssimo", description: "Problemas graves de comunicação e atendimento" },
     ],
   },
   {
     id: 2,
     text: "Atendimento e Recepção - Como você classifica o atendimento telefônico e a recepção presencial de clientes em nossa empresa?",
+    description: "Avalie cordialidade, atenção e disposição para ajudar.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo" },
-      { value: 4, label: "Bom" },
-      { value: 3, label: "Regular" },
-      { value: 2, label: "Ruim" },
+      { value: 5, label: "Ótimo", description: "Atendimento cordial e prestativo" },
+      { value: 4, label: "Bom", description: "Atendimento adequado e educado" },
+      { value: 3, label: "Regular", description: "Atendimento neutro ou pouco atencioso" },
+      { value: 2, label: "Ruim", description: "Atendimento insatisfatório ou desorganizado" },
+      { value: 1, label: "Péssimo", description: "Atendimento inadequado e problemas graves" },
     ],
   },
   {
     id: 3,
     text: "Centro de Operações e Logística - Como você avalia a agilidade nas informações e a eficiência na entrega ou retirada de equipamentos?",
+    description:
+      "Considere prazos, comunicação sobre status e cuidado com os equipamentos.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo" },
-      { value: 4, label: "Bom" },
-      { value: 3, label: "Regular" },
-      { value: 2, label: "Ruim" },
+      { value: 5, label: "Ótimo", description: "Processos rápidos e organizados" },
+      { value: 4, label: "Bom", description: "Boas práticas, com pequenas oportunidades de melhoria" },
+      { value: 3, label: "Regular", description: "Atrasos ou falhas pontuais" },
+      { value: 2, label: "Ruim", description: "Processos lentos ou desorganizados" },
+      { value: 1, label: "Péssimo", description: "Problemas graves de logística" },
     ],
   },
   {
     id: 4,
     text: "Manutenção - Como você avalia a qualidade do serviço de manutenção e a limpeza dos equipamentos após o reparo?",
+    description:
+      "Leve em conta a qualidade técnica, o estado de conservação e o cuidado na devolução.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo" },
-      { value: 4, label: "Bom" },
-      { value: 3, label: "Regular" },
-      { value: 2, label: "Ruim" },
+      { value: 5, label: "Ótimo", description: "Equipamentos devolvidos em perfeitas condições" },
+      { value: 4, label: "Bom", description: "Serviço de qualidade, com boa limpeza e acabamento" },
+      { value: 3, label: "Regular", description: "Pequenos pontos de melhoria" },
+      { value: 2, label: "Ruim", description: "Serviço insatisfatório ou equipamentos com problemas" },
+      { value: 1, label: "Péssimo", description: "Equipamentos devolvidos sujos ou danificados" },
     ],
   },
   {
     id: 5,
     text: "Calibração e Limpeza - Como você classifica o serviço de calibração e limpeza dos equipamentos?",
+    description:
+      "Avalie precisão, qualidade técnica e aparência final dos equipamentos calibrados.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo" },
-      { value: 4, label: "Bom" },
-      { value: 3, label: "Regular" },
-      { value: 2, label: "Ruim" },
+      { value: 5, label: "Ótimo", description: "Resultados precisos e equipamentos limpos" },
+      { value: 4, label: "Bom", description: "Serviço confiável e bem executado" },
+      { value: 3, label: "Regular", description: "Resultados aceitáveis, mas com margem para melhora" },
+      { value: 2, label: "Ruim", description: "Problemas de qualidade ou acabamento" },
+      { value: 1, label: "Péssimo", description: "Serviço inadequado com problemas graves" },
     ],
   },
   {
     id: 6,
     text: "Certificados - Como você avalia o prazo de entrega dos certificados após a calibração?",
+    description:
+      "Considere o cumprimento dos prazos informados e a clareza na comunicação sobre o status dos certificados.",
     type: "level" as const,
     options: [
-      { value: 5, label: "Ótimo" },
-      { value: 4, label: "Bom" },
-      { value: 3, label: "Regular" },
-      { value: 2, label: "Ruim" },
+      { value: 5, label: "Ótimo", description: "Sempre dentro do prazo e bem comunicados" },
+      { value: 4, label: "Bom", description: "Pequenos atrasos pontuais, sem impacto relevante" },
+      { value: 3, label: "Regular", description: "Atrasos ocasionais" },
+      { value: 2, label: "Ruim", description: "Atrasos frequentes ou falta de retorno" },
+      { value: 1, label: "Péssimo", description: "Problemas graves nos prazos de entrega" },
     ],
   },
   {
     id: 7,
     text: "Satisfação Geral - Você recomendaria a Tecnoiso para outras empresas ou parceiros comerciais?",
+    description:
+      "Sua resposta nos ajuda a medir o nível de satisfação geral com nossos serviços.",
     type: "binary" as const,
     options: [
-      { value: 5, label: "Sim" },
-      { value: 1, label: "Não" },
+      { value: 5, label: "Sim", description: "Recomendo plenamente a Tecnoiso" },
+      { value: 1, label: "Não", description: "Não recomendaria no momento" },
     ],
   },
 ];
@@ -135,8 +155,7 @@ export default function Survey() {
 
   const isCommentRequired = (questionId: number) => {
     const rating = ratings[questionId];
-    // Comentário obrigatório apenas para "Ruim" (valor 2)
-    return rating !== undefined && rating === 2;
+    return rating !== undefined && rating <= 2;
   };
 
   const calculateOverallScore = () => {
@@ -149,13 +168,13 @@ export default function Survey() {
   const categorizeRating = (rating: number): 'elogio' | 'tratativa' | 'critico' => {
     if (rating >= 4) return 'elogio';
     if (rating === 3) return 'tratativa';
-    return 'critico'; // Apenas rating 2 será crítico
+    return 'critico';
   };
 
   const getResolutionDeadline = (rating: number): string | null => {
-    if (rating === 2) { // Apenas "Ruim" tem prazo de 3 dias
+    if (rating <= 2) {
       return new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
-    } else if (rating === 3) { // "Regular" tem 15 dias
+    } else if (rating === 3) {
       return new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
     }
     return null;
@@ -188,9 +207,10 @@ export default function Survey() {
     
     try {
       const overallScore = calculateOverallScore();
-      const hasCriticalIssues = Object.values(ratings).some(rating => rating === 2);
+      const hasCriticalIssues = Object.values(ratings).some(rating => rating <= 2);
       const initialStatus = hasCriticalIssues ? "pending" : "resolved";
 
+      // Gerar UUID no frontend para não depender de SELECT
       const surveyResponseId = crypto.randomUUID();
 
       const { error: surveyError } = await supabase
@@ -250,11 +270,13 @@ export default function Survey() {
           
           if (emailError) {
             console.error("Erro ao enviar notificação por email:", emailError);
+            // Não bloqueia o fluxo se o email falhar
           } else {
             console.log("Email de notificação enviado com sucesso:", emailData);
           }
         } catch (emailError) {
           console.error("Exceção ao enviar notificação:", emailError);
+          // Não bloqueia o fluxo se o email falhar
         }
       }
 
@@ -320,7 +342,7 @@ export default function Survey() {
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
         <div
           ref={cardRef}
-          className="w-full max-w-2xl bg-white/5 backdrop-blur-md rounded-2xl shadow-xl p-4 sm:p-8 border border-white/10"
+          className="w-full max-w-2xl bg-white/10 backdrop-blur-md rounded-2xl shadow-xl p-4 sm:p-8 border border-white/20"
         >
           {step === 0 ? (
             <>
@@ -328,7 +350,7 @@ export default function Survey() {
                 <img 
                   src={tecnoIsoLogo} 
                   alt="Tecnoiso Logo" 
-                  className="h-10 sm:h-10 mb-4"
+                  className="h-10 sm:h-12 mb-4"
                 />
                 <h1 className="text-2xl sm:text-3xl font-bold text-white text-center">
                   Pesquisa de Satisfação
@@ -340,7 +362,7 @@ export default function Survey() {
 
               <form onSubmit={handleClientInfoSubmit} className="space-y-6">
                 <div>
-                  <Label htmlFor="name" className="text-white font-medium">Nome</Label>
+                  <Label htmlFor="name" className="text-white font-medium">Nome Completo</Label>
                   <Input
                     id="name"
                     value={clientInfo.name}
@@ -409,15 +431,19 @@ export default function Survey() {
               </div>
 
               <div className="space-y-6 mb-8">
-                <div className="p-4 sm:p-6 rounded-xl bg-white/10 border border-white/10 space-y-4">
+                <div className="p-4 sm:p-6 rounded-xl bg-white/5 border border-white/10 space-y-4">
                   <div>
                     <h3 className="font-semibold text-white mb-2 text-base sm:text-lg">
                       {currentQuestion.text}
                     </h3>
+                    <p className="text-xs sm:text-sm text-white/70">
+                      💬 {currentQuestion.description}
+                    </p>
                   </div>
 
-                  <div className="py-2">
-                    <div className="flex justify-center gap-3 sm:gap-6 mb-4">
+                  {/* Sistema de Avaliação com Emojis em Onda */}
+                  <div className="py-6">
+                    <div className="flex justify-center gap-3 sm:gap-6 mb-8">
                       {currentQuestion.options.map((option) => {
                         const isSelected = ratings[currentQuestion.id] === option.value;
                         const isHovered = hoveredRating === option.value;
@@ -427,7 +453,7 @@ export default function Survey() {
                           4: felizGif, 
                           3: entediadoGif,
                           2: tristeGif,
-                          1: tristeGif, // Para a pergunta binária (Não)
+                          1: nervosoGif
                         };
 
                         const colorMap: Record<number, string> = {
@@ -467,7 +493,7 @@ export default function Survey() {
                                 style={{
                                   filter: isSelected || isHovered 
                                     ? 'grayscale(0%) brightness(1.1) drop-shadow(0 0 15px rgba(255,255,255,0.4))' 
-                                    : 'grayscale(0%) brightness(0.7)',
+                                    : 'grayscale(100%) brightness(0.7)',
                                   transform: isSelected ? 'scale(1.05)' : isHovered ? 'scale(1.02)' : 'scale(1)',
                                 }}
                               />
@@ -489,12 +515,34 @@ export default function Survey() {
                         );
                       })}
                     </div>
+
+
+                    {(hoveredRating || ratings[currentQuestion.id]) && (
+                      <div className={`
+                        p-4 rounded-lg border-2 border-white/20 transition-all duration-300
+                        ${(hoveredRating || ratings[currentQuestion.id] || 0) >= 4
+                          ? 'bg-gradient-to-r from-green-600/20 to-green-700/20'
+                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 3
+                          ? 'bg-gradient-to-r from-yellow-500/20 to-yellow-600/20'
+                          : (hoveredRating || ratings[currentQuestion.id] || 0) === 2
+                          ? 'bg-gradient-to-r from-orange-500/20 to-orange-600/20'
+                          : 'bg-gradient-to-r from-red-600/20 to-red-700/20'
+                        }
+                      `}>
+                        <p className="text-white text-center font-medium text-sm sm:text-base">
+                          {currentQuestion.options.find(
+                            opt => opt.value === (hoveredRating || ratings[currentQuestion.id])
+                          )?.description}
+                        </p>
+                      </div>
+                    )}
                   </div>
+
 
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
                       <Label htmlFor={`comment-${currentQuestion.id}`} className="text-red-300 font-semibold text-sm">
-                        Comentário obrigatório (avaliação Ruim) *
+                        Comentário obrigatório (avaliação Ruim ou Péssimo) *
                       </Label>
                       <Textarea
                         id={`comment-${currentQuestion.id}`}
@@ -516,6 +564,9 @@ export default function Survey() {
                     <Label htmlFor="general-feedback" className="text-white font-semibold text-sm sm:text-base">
                       Deixe suas críticas, sugestões ou elogios (opcional)
                     </Label>
+                    <p className="text-xs sm:text-sm text-white/70 mb-2">
+                      💬 Espaço livre para registrar comentários sobre qualquer etapa do atendimento, sugestões de melhoria ou agradecimentos à equipe.
+                    </p>
                     <Textarea
                       id="general-feedback"
                       value={generalFeedback}
