@@ -230,9 +230,14 @@ export default function Dashboard() {
       item.survey_response_id === selectedSurvey?.id && item.is_critical
     );
     
-    const allCriticalResolved = surveyCriticalItems.every(item => 
-      item.id === selectedItem.id || item.resolved_at !== null
-    );
+    // Verifica se todos os críticos que precisam de resolução (2.5 e 6) estão resolvidos
+    const allCriticalResolved = surveyCriticalItems.every(item => {
+      const normalized = normalizeRating(item.rating);
+      // Notas 8 e 10 são consideradas automaticamente resolvidas
+      if (normalized >= 8) return true;
+      // Para notas 2.5 e 6, verifica se foi resolvido manualmente
+      return item.id === selectedItem.id || item.resolved_at !== null;
+    });
 
     if (allCriticalResolved && selectedSurvey) {
       const { error: statusError } = await supabase
@@ -290,7 +295,10 @@ export default function Dashboard() {
   const getFilteredSurveyItems = () => {
     return surveyItems.filter(item => {
       if (itemFilter === "all") return true;
-      if (itemFilter === "critical") return item.is_critical && !item.resolved_at;
+      if (itemFilter === "critical") {
+        const normalized = normalizeRating(item.rating);
+        return item.is_critical && !item.resolved_at && (normalized === 2.5 || normalized === 6);
+      }
       if (itemFilter === "resolved") return item.resolved_at !== null;
       if (itemFilter === "pending") return !item.resolved_at;
       return true;
@@ -309,7 +317,14 @@ export default function Dashboard() {
     return surveys.filter(survey => {
       const surveyItems = allSurveyItems.filter(item => item.survey_response_id === survey.id);
       const criticalItems = surveyItems.filter(item => item.is_critical);
-      return criticalItems.length === 0 || criticalItems.every(item => item.resolved_at !== null);
+      // Considera resolvido se não tem críticos OU se todos os críticos que precisam de resolução (2.5 e 6) estão resolvidos
+      return criticalItems.length === 0 || criticalItems.every(item => {
+        const normalized = normalizeRating(item.rating);
+        // Notas 8 e 10 são consideradas automaticamente resolvidas
+        if (normalized >= 8) return true;
+        // Notas 2.5 e 6 precisam de resolução manual
+        return item.resolved_at !== null;
+      });
     });
   };
 
@@ -409,7 +424,13 @@ export default function Dashboard() {
   ].filter(item => item.value > 0);
 
   const getAverageResolutionTime = () => {
-    const resolvedItems = allSurveyItems.filter(item => item.resolved_at && item.is_critical);
+    // Considera apenas itens críticos com notas 2.5 e 6 que precisam de resolução manual
+    const resolvedItems = allSurveyItems.filter(item => {
+      if (!item.is_critical || !item.resolved_at) return false;
+      const normalized = normalizeRating(item.rating);
+      return normalized === 2.5 || normalized === 6;
+    });
+    
     if (resolvedItems.length === 0) return "0.0";
 
     const totalDays = resolvedItems.reduce((sum, item) => {
@@ -429,10 +450,17 @@ export default function Dashboard() {
   };
 
   const getResolutionRate = () => {
-    const totalCriticalItems = allSurveyItems.filter(i => i.is_critical).length;
-    if (totalCriticalItems === 0) return "100.0";
-    const resolvedCriticalItems = allSurveyItems.filter(i => i.is_critical && i.resolved_at).length;
-    return ((resolvedCriticalItems / totalCriticalItems) * 100).toFixed(1);
+    // Conta apenas itens críticos com notas 2.5 e 6 que precisam de resolução manual
+    const criticalItemsNeedingResolution = allSurveyItems.filter(i => {
+      if (!i.is_critical) return false;
+      const normalized = normalizeRating(i.rating);
+      return normalized === 2.5 || normalized === 6;
+    });
+    
+    if (criticalItemsNeedingResolution.length === 0) return "100.0";
+    
+    const resolvedCriticalItems = criticalItemsNeedingResolution.filter(i => i.resolved_at).length;
+    return ((resolvedCriticalItems / criticalItemsNeedingResolution.length) * 100).toFixed(1);
   };
 
   const handleExportExcel = () => {
@@ -841,7 +869,12 @@ export default function Dashboard() {
                         <div>
                           <p className="text-xs text-muted-foreground uppercase tracking-wide">Críticos Pendentes</p>
                           <p className="text-3xl font-bold text-primary">
-                            {allSurveyItems.filter(i => i.is_critical && !i.resolved_at).length}
+                            {allSurveyItems.filter(i => {
+                              if (!i.is_critical || i.resolved_at) return false;
+                              const normalized = normalizeRating(i.rating);
+                              // Apenas notas 2.5 e 6 precisam de resolução
+                              return normalized === 2.5 || normalized === 6;
+                            }).length}
                           </p>
                         </div>
                         <AlertCircle className="h-8 w-8 text-primary" />
@@ -1034,7 +1067,13 @@ export default function Dashboard() {
                         <p className="text-sm text-muted-foreground">Itens Resolvidos</p>
                       </div>
                       <div className="text-center p-4 bg-muted rounded-lg">
-                        <p className="text-2xl font-bold text-primary">{allSurveyItems.filter(i => i.is_critical && !i.resolved_at).length}</p>
+                        <p className="text-2xl font-bold text-primary">
+                          {allSurveyItems.filter(i => {
+                            if (!i.is_critical || i.resolved_at) return false;
+                            const normalized = normalizeRating(i.rating);
+                            return normalized === 2.5 || normalized === 6;
+                          }).length}
+                        </p>
                         <p className="text-sm text-muted-foreground">Críticos Pendentes</p>
                       </div>
                     </div>
@@ -1125,15 +1164,30 @@ export default function Dashboard() {
                           ⏰ Prazo: {new Date(item.resolution_deadline).toLocaleDateString('pt-BR')}
                         </span>
                       )}
-                      {item.resolved_at ? (
-                        <Badge variant="outline" className="text-green-600 border-green-600">
-                          ✓ Resolvido em {new Date(item.resolved_at).toLocaleDateString('pt-BR')}
-                        </Badge>
-                      ) : (
-                        <Button size="sm" onClick={() => { setSelectedItem(item); setResolutionNotes(""); }}>
-                          Resolver Agora
-                        </Button>
-                      )}
+                      {(() => {
+                        const normalized = normalizeRating(item.rating);
+                        // Notas 8 e 10 são automaticamente resolvidas
+                        if (normalized >= 8) {
+                          return (
+                            <Badge variant="outline" className="text-green-600 border-green-600">
+                              ✓ Automaticamente Resolvido (Nota Alta)
+                            </Badge>
+                          );
+                        }
+                        // Notas 2.5 e 6 precisam de resolução manual
+                        if (item.resolved_at) {
+                          return (
+                            <Badge variant="outline" className="text-green-600 border-green-600">
+                              ✓ Resolvido em {new Date(item.resolved_at).toLocaleDateString('pt-BR')}
+                            </Badge>
+                          );
+                        }
+                        return (
+                          <Button size="sm" onClick={() => { setSelectedItem(item); setResolutionNotes(""); }}>
+                            Resolver Agora
+                          </Button>
+                        );
+                      })()}
                     </div>
 
                     {item.resolution_notes && (
