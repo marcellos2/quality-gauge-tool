@@ -83,7 +83,7 @@ const Index = () => {
             ref={titleRef}
             className="text-4xl md:text-6xl font-bold text-white mb-4"
           >
-            Pesquisa de Satisfação FRSGQ 02
+            Pesquisa de Satisfação FRSGQ 026
           </h1>
           
           <p
