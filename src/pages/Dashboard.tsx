@@ -512,8 +512,8 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-muted flex">
-      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-secondary text-secondary-foreground transition-all duration-300 flex flex-col`}>
-        <div className="p-4 border-b border-sidebar-border flex items-center justify-between">
+      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-gray-500 text-white transition-all duration-300 flex flex-col`}>
+        <div className="p-4 border-b border-gray-600 flex items-center justify-between">
           {sidebarOpen && (
             <img 
               src="https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png" 
@@ -525,7 +525,7 @@ export default function Dashboard() {
             variant="ghost"
             size="icon"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="ml-auto text-secondary-foreground hover:bg-sidebar-accent"
+            className="ml-auto text-white hover:bg-gray-600"
           >
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
@@ -544,7 +544,7 @@ export default function Dashboard() {
               className={`w-full justify-start ${
                 activeTab === item.id 
                   ? 'bg-primary text-primary-foreground hover:bg-primary/90' 
-                  : 'text-secondary-foreground hover:bg-sidebar-accent'
+                  : 'text-white hover:bg-gray-600'
               }`}
               onClick={() => setActiveTab(item.id)}
             >
@@ -554,7 +554,7 @@ export default function Dashboard() {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-sidebar-border">
+        <div className="p-4 border-t border-gray-600">
           <Button
             variant="ghost"
             className="w-full justify-start text-red-400 hover:text-red-300 hover:bg-red-950"
