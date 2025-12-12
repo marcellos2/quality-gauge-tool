@@ -141,7 +141,12 @@ export default function Survey() {
   };
 
   const calculateOverallScore = () => {
-    const ratingValues = Object.values(ratings);
+    // Excluir a última pergunta (Sim/Não) do cálculo da média
+    const questionsForAverage = surveyQuestions.filter(q => q.type !== "binary");
+    const ratingValues = questionsForAverage
+      .map(q => ratings[q.id])
+      .filter(rating => rating !== undefined);
+    
     if (ratingValues.length === 0) return 0;
     const sum = ratingValues.reduce((acc, val) => acc + val, 0);
     return sum / ratingValues.length;
