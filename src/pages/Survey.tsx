@@ -555,7 +555,7 @@ export default function Survey() {
                 <div className="p-4 sm:p-6 rounded-xl bg-white/5 border border-white/10 space-y-4 mb-6">
                   <div>
                     <Label htmlFor="general-feedback" className="text-white font-semibold text-sm sm:text-base">
-                      Deixe suas críticas, sugestões ou elogios (opcional)
+                      Deixe suas críticas, sugestões ou elogios 
                     </Label>
                     <Textarea
                       id="general-feedback"
