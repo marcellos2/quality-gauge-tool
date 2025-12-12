@@ -68,6 +68,12 @@ const getStatus = (item: SurveyItem): string => {
   return 'PENDENTE';
 };
 
+// Verifica se é a pergunta de Sim/Não (binária)
+const isBinaryQuestion = (questionText: string): boolean => {
+  return questionText.toLowerCase().includes('recomendaria') || 
+         questionText.toLowerCase().includes('satisfação geral');
+};
+
 const filterData = (
   surveys: SurveyResponse[],
   items: SurveyItem[],
@@ -104,6 +110,78 @@ const filterData = (
   return { filteredSurveys, filteredItems };
 };
 
+// Calcula estatísticas avançadas
+const calculateAdvancedStats = (surveys: SurveyResponse[], items: SurveyItem[]) => {
+  // Filtrar itens que não são binários para cálculos de média
+  const ratingItems = items.filter(item => !isBinaryQuestion(item.question_text));
+  const binaryItems = items.filter(item => isBinaryQuestion(item.question_text));
+  
+  const totalResponses = surveys.length;
+  const totalItems = ratingItems.length;
+  
+  // Média geral (excluindo binários)
+  const avgScore = ratingItems.length > 0 
+    ? ratingItems.reduce((sum, item) => sum + normalizeRating(item.rating), 0) / ratingItems.length
+    : 0;
+  
+  // Distribuição de notas
+  const distribution = { ruim: 0, regular: 0, bom: 0, otimo: 0 };
+  ratingItems.forEach(item => {
+    const normalized = normalizeRating(item.rating);
+    if (normalized <= 2.5) distribution.ruim++;
+    else if (normalized === 6) distribution.regular++;
+    else if (normalized === 8) distribution.bom++;
+    else if (normalized >= 10) distribution.otimo++;
+  });
+  
+  // Taxa de recomendação (pergunta binária)
+  const recommendCount = binaryItems.filter(item => normalizeRating(item.rating) === 10).length;
+  const recommendRate = binaryItems.length > 0 ? (recommendCount / binaryItems.length) * 100 : 0;
+  
+  // Análise por área
+  const areas: Record<string, { total: number; count: number; comments: string[] }> = {};
+  ratingItems.forEach(item => {
+    const areaMatch = item.question_text.match(/^(.*?)\s*-/);
+    const area = areaMatch ? areaMatch[1].trim() : 'Outros';
+    
+    if (!areas[area]) {
+      areas[area] = { total: 0, count: 0, comments: [] };
+    }
+    areas[area].total += normalizeRating(item.rating);
+    areas[area].count++;
+    if (item.comment) areas[area].comments.push(item.comment);
+  });
+  
+  const areaStats = Object.entries(areas).map(([name, data]) => ({
+    name,
+    avg: data.count > 0 ? data.total / data.count : 0,
+    count: data.count,
+    comments: data.comments.length
+  })).sort((a, b) => b.avg - a.avg);
+  
+  // Itens críticos
+  const criticalItems = ratingItems.filter(item => {
+    const normalized = normalizeRating(item.rating);
+    return normalized === 2.5 || normalized === 6;
+  });
+  
+  // Taxa de resolução
+  const resolvedCritical = criticalItems.filter(item => item.resolved_at).length;
+  const resolutionRate = criticalItems.length > 0 ? (resolvedCritical / criticalItems.length) * 100 : 100;
+  
+  return {
+    totalResponses,
+    totalItems,
+    avgScore,
+    distribution,
+    recommendRate,
+    areaStats,
+    criticalCount: criticalItems.length,
+    resolvedCount: resolvedCritical,
+    resolutionRate
+  };
+};
+
 export const exportToExcel = (
   surveys: SurveyResponse[],
   items: SurveyItem[],
@@ -112,70 +190,210 @@ export const exportToExcel = (
   endDate?: string
 ) => {
   const { filteredSurveys, filteredItems } = filterData(surveys, items, filter, startDate, endDate);
+  const stats = calculateAdvancedStats(filteredSurveys, filteredItems);
 
   const wb = XLSX.utils.book_new();
+  
+  // ============================================
+  // ABA 1: VISÃO GERAL EXECUTIVA
+  // ============================================
+  const wsOverview = XLSX.utils.aoa_to_sheet([]);
+  
+  // Título principal
+  XLSX.utils.sheet_add_aoa(wsOverview, [
+    ['TECNOISO - RELATÓRIO DE SATISFAÇÃO DO CLIENTE'],
+  ], { origin: 'A1' });
+  
+  XLSX.utils.sheet_add_aoa(wsOverview, [
+    ['FRSGQ 006 | Rev. 02'],
+  ], { origin: 'A2' });
+  
+  // Período
+  const periodoText = startDate && endDate 
+    ? `Período: ${new Date(startDate).toLocaleDateString('pt-BR')} a ${new Date(endDate).toLocaleDateString('pt-BR')}`
+    : 'Período: Todos os registros';
+  XLSX.utils.sheet_add_aoa(wsOverview, [
+    [periodoText],
+  ], { origin: 'A3' });
+  
+  XLSX.utils.sheet_add_aoa(wsOverview, [
+    [`Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`],
+  ], { origin: 'A4' });
+  
+  // Linha em branco
+  XLSX.utils.sheet_add_aoa(wsOverview, [['']], { origin: 'A5' });
+  
+  // INDICADORES PRINCIPAIS
+  XLSX.utils.sheet_add_aoa(wsOverview, [
+    ['📊 INDICADORES PRINCIPAIS'],
+  ], { origin: 'A6' });
+  
+  XLSX.utils.sheet_add_aoa(wsOverview, [
+    ['Indicador', 'Valor', 'Meta', 'Status'],
+    ['Nota Média Geral', stats.avgScore.toFixed(2), '8.00', stats.avgScore >= 8 ? '✓ Atingido' : '✗ Abaixo'],
+    ['Taxa de Recomendação', `${stats.recommendRate.toFixed(1)}%`, '80%', stats.recommendRate >= 80 ? '✓ Atingido' : '✗ Abaixo'],
+    ['Taxa de Resolução', `${stats.resolutionRate.toFixed(1)}%`, '90%', stats.resolutionRate >= 90 ? '✓ Atingido' : '✗ Abaixo'],
+    ['Total de Pesquisas', stats.totalResponses.toString(), '-', '-'],
+    ['Total de Avaliações', stats.totalItems.toString(), '-', '-'],
+    ['Itens Críticos', stats.criticalCount.toString(), '0', stats.criticalCount === 0 ? '✓ Atingido' : '⚠ Atenção'],
+    ['Itens Resolvidos', stats.resolvedCount.toString(), '-', '-'],
+  ], { origin: 'A7' });
+  
+  // DISTRIBUIÇÃO DE NOTAS
+  XLSX.utils.sheet_add_aoa(wsOverview, [['']], { origin: 'A16' });
+  XLSX.utils.sheet_add_aoa(wsOverview, [
+    ['📈 DISTRIBUIÇÃO DE NOTAS (excluindo pergunta Sim/Não)'],
+  ], { origin: 'A17' });
+  
+  XLSX.utils.sheet_add_aoa(wsOverview, [
+    ['Classificação', 'Quantidade', 'Percentual', 'Cor'],
+    ['Ótimo (10)', stats.distribution.otimo.toString(), `${stats.totalItems > 0 ? ((stats.distribution.otimo / stats.totalItems) * 100).toFixed(1) : 0}%`, '🟢'],
+    ['Bom (8)', stats.distribution.bom.toString(), `${stats.totalItems > 0 ? ((stats.distribution.bom / stats.totalItems) * 100).toFixed(1) : 0}%`, '🟡'],
+    ['Regular (6)', stats.distribution.regular.toString(), `${stats.totalItems > 0 ? ((stats.distribution.regular / stats.totalItems) * 100).toFixed(1) : 0}%`, '🟠'],
+    ['Ruim (≤2.5)', stats.distribution.ruim.toString(), `${stats.totalItems > 0 ? ((stats.distribution.ruim / stats.totalItems) * 100).toFixed(1) : 0}%`, '🔴'],
+  ], { origin: 'A18' });
+  
+  // ANÁLISE POR ÁREA
+  XLSX.utils.sheet_add_aoa(wsOverview, [['']], { origin: 'A24' });
+  XLSX.utils.sheet_add_aoa(wsOverview, [
+    ['🏢 ANÁLISE POR ÁREA'],
+  ], { origin: 'A25' });
+  
+  const areaHeaders = ['Área', 'Nota Média', 'Total Avaliações', 'Comentários', 'Status'];
+  XLSX.utils.sheet_add_aoa(wsOverview, [areaHeaders], { origin: 'A26' });
+  
+  stats.areaStats.forEach((area, index) => {
+    const status = area.avg >= 8 ? '✓ Excelente' : area.avg >= 6 ? '⚠ Atenção' : '✗ Crítico';
+    XLSX.utils.sheet_add_aoa(wsOverview, [
+      [area.name, area.avg.toFixed(2), area.count.toString(), area.comments.toString(), status]
+    ], { origin: `A${27 + index}` });
+  });
+  
+  // Configurar larguras
+  wsOverview['!cols'] = [
+    { wch: 25 }, { wch: 15 }, { wch: 18 }, { wch: 15 }, { wch: 15 }
+  ];
+  
+  // Mesclar células do título
+  if (!wsOverview['!merges']) wsOverview['!merges'] = [];
+  wsOverview['!merges'].push(
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } },
+    { s: { r: 5, c: 0 }, e: { r: 5, c: 4 } },
+    { s: { r: 16, c: 0 }, e: { r: 16, c: 4 } },
+    { s: { r: 24, c: 0 }, e: { r: 24, c: 4 } }
+  );
+  
+  XLSX.utils.book_append_sheet(wb, wsOverview, 'Visão Geral');
+  
+  // ============================================
+  // ABA 2: PESQUISAS DETALHADAS
+  // ============================================
+  const wsSurveys = XLSX.utils.aoa_to_sheet([]);
+  
+  XLSX.utils.sheet_add_aoa(wsSurveys, [
+    ['TECNOISO - DETALHAMENTO DAS PESQUISAS'],
+  ], { origin: 'A1' });
+  
+  XLSX.utils.sheet_add_aoa(wsSurveys, [
+    ['FRSGQ 006 | Pesquisas de Satisfação'],
+  ], { origin: 'A2' });
+  
+  XLSX.utils.sheet_add_aoa(wsSurveys, [['']], { origin: 'A3' });
+  
+  // Cabeçalhos
+  XLSX.utils.sheet_add_aoa(wsSurveys, [[
+    'Nº',
+    'Data',
+    'Cliente',
+    'E-mail',
+    'Empresa',
+    'Nota Média',
+    'Status',
+    'Crítico?',
+    'Feedback Geral'
+  ]], { origin: 'A4' });
+  
+  // Dados das pesquisas
+  filteredSurveys.forEach((survey, index) => {
+    const statusLabel = survey.status === 'resolved' ? 'RESOLVIDO' : 'PENDENTE';
+    const critico = survey.has_critical_issues ? 'SIM' : 'NÃO';
+    
+    XLSX.utils.sheet_add_aoa(wsSurveys, [[
+      index + 1,
+      new Date(survey.created_at).toLocaleDateString('pt-BR'),
+      survey.client_name,
+      survey.client_email,
+      survey.company,
+      survey.overall_score?.toFixed(2) || '0.00',
+      statusLabel,
+      critico,
+      survey.general_feedback || '-'
+    ]], { origin: `A${5 + index}` });
+  });
+  
+  wsSurveys['!cols'] = [
+    { wch: 5 }, { wch: 12 }, { wch: 25 }, { wch: 30 }, { wch: 25 },
+    { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 50 }
+  ];
+  
+  if (!wsSurveys['!merges']) wsSurveys['!merges'] = [];
+  wsSurveys['!merges'].push(
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }
+  );
+  
+  XLSX.utils.book_append_sheet(wb, wsSurveys, 'Pesquisas');
+  
+  // ============================================
+  // ABA 3: REGISTRO DE OCORRÊNCIAS (FRSGQ 006)
+  // ============================================
   const ws = XLSX.utils.aoa_to_sheet([]);
-
+  
   // LINHA 1: Título e Código do formulário
   XLSX.utils.sheet_add_aoa(ws, [
-    ['', '', '', '', '', '', '', '', 'REGISTRO DE OCORRÊNCIAS', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'FRSGQ 006']
+    ['TECNOISO', '', '', '', '', '', '', '', 'REGISTRO DE OCORRÊNCIAS - FRSGQ 006', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Rev. 02']
   ], { origin: 'A1' });
 
-  // LINHA 2: Revisão
+  // LINHA 2: Subtítulo
   XLSX.utils.sheet_add_aoa(ws, [
-    ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Rev. 02']
+    ['Sistema de Gestão da Qualidade', '', '', '', '', '', '', '', 'Análise de Não Conformidades e Tratativas', '', '', '', '', '', '', '', '', '', '', '', '', '', '', `Gerado: ${new Date().toLocaleDateString('pt-BR')}`]
   ], { origin: 'A2' });
 
-  // LINHA 3: Cabeçalhos principais
+  // LINHA 3: Linha em branco
+  XLSX.utils.sheet_add_aoa(ws, [['']], { origin: 'A3' });
+
+  // LINHA 4: Cabeçalhos principais
   XLSX.utils.sheet_add_aoa(ws, [[
     'Nº',
-    'DATA DA OCORRÊNCIA (REGISTRO DA NÃO CONFORMIDADE)',
-    'DESCRIÇÃO DA NÃO CONFORMIDADE',
-    'ORIGEM',
-    'CLASSIFICAÇÃO',
-    'GRAVIDADE (BAIXA, MÉDIA, ALTA)',
-    'ANÁLISE DA CAUSA RAIZ (Método dos porquês)',
-    'AÇÃO IMEDIATA/AÇÕES DIRECIONADAS ÀS CAUSAS RAIZ',
-    '',
-    '',
     'DATA',
-    'RISCOS E OPORTUNIDADES',
-    'ACOMPANHAMENTO DA AÇÕES',
-    '',
-    '',
-    'AVALIAÇÃO DA EFICÁCIA',
-    '',
-    '',
-    ''
-  ]], { origin: 'A3' });
-
-  // LINHA 4: Sub-cabeçalhos
-  XLSX.utils.sheet_add_aoa(ws, [[
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
+    'DESCRIÇÃO DA NÃO CONFORMIDADE',
+    'ORIGEM/ÁREA',
+    'CLASSIFICAÇÃO',
+    'GRAVIDADE',
+    'ANÁLISE DA CAUSA RAIZ',
     'CONTENÇÃO',
-    'O QUE FAZER (Ação causa raiz)?',
-    'RESPONSAVEL PELA AÇÃO',
-    'PRAZO MÁXIMO DE CONCLUSÃO',
-    'HÁ NECESSIDADE DE ATUALIZAÇÃO DA PLANILHA DE RISCOS E OPORTUNIDADES?',
+    'AÇÃO CORRETIVA',
+    'RESPONSÁVEL',
+    'PRAZO',
+    'RISCOS',
     'DIAS',
-    'REALIZADO EM:',
+    'REALIZADO EM',
     'STATUS',
-    'EVIDÊNCIA DE CONCLUSÃO/VERIFICAÇÃO',
-    'RESPONSAVEL PELA VERIFICAÇÃO DE EFICACIA',
-    'RETORNO AO CLIENTE?',
-    'VERIFICAÇÃO DA EFICACIA?',
+    'EVIDÊNCIA',
+    'VERIFICADOR',
+    'RETORNO',
+    'EFICÁCIA',
     'STATUS FINAL'
   ]], { origin: 'A4' });
 
   // DADOS: A partir da linha 5
   let rowIndex = 5;
-  filteredItems.forEach((item, index) => {
+  
+  // Filtrar apenas itens que não são binários para o registro de ocorrências
+  const nonBinaryItems = filteredItems.filter(item => !isBinaryQuestion(item.question_text));
+  
+  nonBinaryItems.forEach((item, index) => {
     const survey = filteredSurveys.find(s => s.id === item.survey_response_id);
     const normalized = normalizeRating(item.rating);
     const status = getStatus(item);
@@ -188,15 +406,15 @@ export const exportToExcel = (
     const classificacao = normalized <= 6 ? 'Não Conformidade' : 'Observação';
     
     // Análise da causa raiz
-    const causaRaiz = item.comment || 'Cliente insatisfeito com o serviço prestado';
+    const causaRaiz = item.comment || 'Análise pendente - cliente insatisfeito';
     
     // Contenção
-    const contencao = normalized >= 8 ? 'N/A - Avaliação positiva' : 'Ação imediata para contenção';
+    const contencao = normalized >= 8 ? 'N/A' : 'Contato imediato com cliente';
     
     // O que fazer
     const oQueFazer = normalized >= 8 
-      ? 'Manter padrão de qualidade'
-      : item.resolution_notes || 'Análise detalhada e plano de ação';
+      ? 'Manter padrão de excelência'
+      : item.resolution_notes || 'Definir plano de ação';
     
     // Responsável
     const responsavel = 'Gestão da Qualidade';
@@ -204,7 +422,7 @@ export const exportToExcel = (
     // Prazo
     const prazoMaximo = item.resolution_deadline 
       ? new Date(item.resolution_deadline).toLocaleDateString('pt-BR')
-      : normalized >= 8 ? new Date(item.created_at).toLocaleDateString('pt-BR') : '';
+      : normalized >= 8 ? '-' : '';
     
     // Riscos e oportunidades
     const riscosOportunidades = normalized <= 6 ? 'SIM' : 'NÃO';
@@ -219,21 +437,21 @@ export const exportToExcel = (
     
     // Realizado em
     const realizadoEm = normalized >= 8
-      ? new Date(item.created_at).toLocaleDateString('pt-BR')
+      ? '-'
       : item.resolved_at 
       ? new Date(item.resolved_at).toLocaleDateString('pt-BR')
       : '';
     
     // Evidência
     const evidencia = normalized >= 8 
-      ? 'Pesquisa de Satisfação - Nota ' + normalized
+      ? `Nota ${normalized}/10 - Satisfatório`
       : item.resolution_notes || '';
     
     // Retorno ao cliente
-    const retornoCliente = item.resolved_at ? 'SIM' : normalized >= 8 ? 'SIM' : 'PENDENTE';
+    const retornoCliente = item.resolved_at ? 'SIM' : normalized >= 8 ? '-' : 'PENDENTE';
     
     // Verificação da eficácia
-    const verificacaoEficacia = normalized >= 8 ? 'EFICAZ' : item.resolved_at ? 'EFICAZ' : 'PENDENTE';
+    const verificacaoEficacia = normalized >= 8 ? 'OK' : item.resolved_at ? 'EFICAZ' : 'PENDENTE';
     
     // Status final
     const statusFinal = status;
@@ -241,7 +459,7 @@ export const exportToExcel = (
     XLSX.utils.sheet_add_aoa(ws, [[
       index + 1,
       survey ? new Date(survey.created_at).toLocaleDateString('pt-BR') : '',
-      `${item.question_text} | Cliente: ${survey?.client_name} | Empresa: ${survey?.company} | Nota: ${normalized}/10`,
+      `${survey?.client_name} - ${survey?.company}: ${item.question_text.substring(0, 80)}... Nota: ${normalized}`,
       origem,
       classificacao,
       getGravidade(item.rating),
@@ -267,166 +485,241 @@ export const exportToExcel = (
   // Definir larguras das colunas
   ws['!cols'] = [
     { wch: 5 },   // Nº
-    { wch: 12 },  // Data ocorrência
-    { wch: 60 },  // Descrição
-    { wch: 20 },  // Origem
+    { wch: 12 },  // Data
+    { wch: 65 },  // Descrição
+    { wch: 18 },  // Origem
     { wch: 18 },  // Classificação
-    { wch: 15 },  // Gravidade
-    { wch: 40 },  // Causa raiz
-    { wch: 25 },  // Contenção
-    { wch: 35 },  // O que fazer
-    { wch: 20 },  // Responsável ação
-    { wch: 15 },  // Prazo
-    { wch: 15 },  // Riscos
+    { wch: 12 },  // Gravidade
+    { wch: 35 },  // Causa raiz
+    { wch: 22 },  // Contenção
+    { wch: 30 },  // Ação corretiva
+    { wch: 18 },  // Responsável
+    { wch: 12 },  // Prazo
+    { wch: 10 },  // Riscos
     { wch: 8 },   // Dias
     { wch: 12 },  // Realizado em
     { wch: 12 },  // Status
-    { wch: 35 },  // Evidência
-    { wch: 20 },  // Responsável verificação
-    { wch: 12 },  // Retorno cliente
-    { wch: 15 },  // Verificação eficácia
+    { wch: 30 },  // Evidência
+    { wch: 18 },  // Verificador
+    { wch: 10 },  // Retorno
+    { wch: 12 },  // Eficácia
     { wch: 12 }   // Status final
   ];
 
   // Mesclar células do cabeçalho
   if (!ws['!merges']) ws['!merges'] = [];
-  
-  // Linha 1: Título e código
   ws['!merges'].push(
-    { s: { r: 0, c: 8 }, e: { r: 0, c: 22 } },  // REGISTRO DE OCORRÊNCIAS
-    { s: { r: 0, c: 23 }, e: { r: 0, c: 23 } }  // FRSGQ 006
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+    { s: { r: 0, c: 8 }, e: { r: 0, c: 22 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
+    { s: { r: 1, c: 8 }, e: { r: 1, c: 22 } }
   );
-  
-  // Linha 2: Revisão
-  ws['!merges'].push(
-    { s: { r: 1, c: 23 }, e: { r: 1, c: 23 } }  // Rev. 02
-  );
-  
-  // Linha 3-4: Cabeçalhos principais
-  ws['!merges'].push(
-    { s: { r: 2, c: 0 }, e: { r: 3, c: 0 } },   // Nº
-    { s: { r: 2, c: 1 }, e: { r: 3, c: 1 } },   // Data
-    { s: { r: 2, c: 2 }, e: { r: 3, c: 2 } },   // Descrição
-    { s: { r: 2, c: 3 }, e: { r: 3, c: 3 } },   // Origem
-    { s: { r: 2, c: 4 }, e: { r: 3, c: 4 } },   // Classificação
-    { s: { r: 2, c: 5 }, e: { r: 3, c: 5 } },   // Gravidade
-    { s: { r: 2, c: 6 }, e: { r: 3, c: 6 } },   // Causa raiz
-    { s: { r: 2, c: 7 }, e: { r: 2, c: 10 } },  // Ação imediata (merge horizontal)
-    { s: { r: 2, c: 11 }, e: { r: 3, c: 11 } }, // Riscos
-    { s: { r: 2, c: 12 }, e: { r: 2, c: 14 } }, // Acompanhamento (merge horizontal)
-    { s: { r: 2, c: 15 }, e: { r: 2, c: 19 } }  // Avaliação eficácia (merge horizontal)
-  );
-
-  // Aplicar estilos
-  const headerStyle = {
-    font: { bold: true, sz: 11, color: { rgb: "FFFFFF" } },
-    fill: { fgColor: { rgb: "1F2937" } },
-    alignment: { horizontal: "center", vertical: "center", wrapText: true },
-    border: {
-      top: { style: "thin", color: { rgb: "000000" } },
-      bottom: { style: "thin", color: { rgb: "000000" } },
-      left: { style: "thin", color: { rgb: "000000" } },
-      right: { style: "thin", color: { rgb: "000000" } }
-    }
-  };
-
-  const titleStyle = {
-    font: { bold: true, sz: 14, color: { rgb: "000000" } },
-    alignment: { horizontal: "center", vertical: "center" },
-    border: {
-      top: { style: "medium", color: { rgb: "000000" } },
-      bottom: { style: "medium", color: { rgb: "000000" } },
-      left: { style: "medium", color: { rgb: "000000" } },
-      right: { style: "medium", color: { rgb: "000000" } }
-    }
-  };
-
-  const dataStyle = {
-    font: { sz: 10 },
-    alignment: { vertical: "top", wrapText: true },
-    border: {
-      top: { style: "thin", color: { rgb: "CCCCCC" } },
-      bottom: { style: "thin", color: { rgb: "CCCCCC" } },
-      left: { style: "thin", color: { rgb: "CCCCCC" } },
-      right: { style: "thin", color: { rgb: "CCCCCC" } }
-    }
-  };
-
-  // Aplicar estilos nas células
-  for (let C = 0; C <= 23; C++) {
-    // Linha 1 - Título
-    const cell1 = XLSX.utils.encode_cell({ r: 0, c: C });
-    if (!ws[cell1]) ws[cell1] = { t: 's', v: '' };
-    ws[cell1].s = titleStyle;
-    
-    // Linha 2 - Revisão  
-    const cell2 = XLSX.utils.encode_cell({ r: 1, c: C });
-    if (!ws[cell2]) ws[cell2] = { t: 's', v: '' };
-    ws[cell2].s = titleStyle;
-    
-    // Linhas 3 e 4 - Cabeçalhos
-    const cell3 = XLSX.utils.encode_cell({ r: 2, c: C });
-    const cell4 = XLSX.utils.encode_cell({ r: 3, c: C });
-    if (ws[cell3]) ws[cell3].s = headerStyle;
-    if (ws[cell4]) ws[cell4].s = headerStyle;
-  }
-
-  // Aplicar estilos nos dados
-  for (let R = 4; R < rowIndex; R++) {
-    for (let C = 0; C <= 19; C++) {
-      const cellAddr = XLSX.utils.encode_cell({ r: R, c: C });
-      if (ws[cellAddr]) {
-        ws[cellAddr].s = dataStyle;
-        
-        // Colorir coluna de gravidade
-        if (C === 5 && ws[cellAddr].v) {
-          const gravidade = ws[cellAddr].v.toString();
-          if (gravidade === 'ALTA') {
-            ws[cellAddr].s = {
-              ...dataStyle,
-              fill: { fgColor: { rgb: "FFCDD2" } },
-              font: { ...dataStyle.font, color: { rgb: "C62828" }, bold: true }
-            };
-          } else if (gravidade === 'MÉDIA') {
-            ws[cellAddr].s = {
-              ...dataStyle,
-              fill: { fgColor: { rgb: "FFF9C4" } },
-              font: { ...dataStyle.font, color: { rgb: "F57F17" } }
-            };
-          } else {
-            ws[cellAddr].s = {
-              ...dataStyle,
-              fill: { fgColor: { rgb: "C8E6C9" } },
-              font: { ...dataStyle.font, color: { rgb: "2E7D32" } }
-            };
-          }
-        }
-        
-        // Colorir coluna de status
-        if (C === 14 && ws[cellAddr].v) {
-          const status = ws[cellAddr].v.toString();
-          if (status === 'CONCLUÍDO') {
-            ws[cellAddr].s = {
-              ...dataStyle,
-              fill: { fgColor: { rgb: "C8E6C9" } },
-              font: { ...dataStyle.font, color: { rgb: "2E7D32" }, bold: true }
-            };
-          } else {
-            ws[cellAddr].s = {
-              ...dataStyle,
-              fill: { fgColor: { rgb: "FFCDD2" } },
-              font: { ...dataStyle.font, color: { rgb: "C62828" }, bold: true }
-            };
-          }
-        }
-      }
-    }
-  }
 
   XLSX.utils.book_append_sheet(wb, ws, 'FRSGQ 006');
 
+  // ============================================
+  // ABA 4: ANÁLISE AVANÇADA
+  // ============================================
+  const wsAnalysis = XLSX.utils.aoa_to_sheet([]);
+  
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [
+    ['TECNOISO - ANÁLISE AVANÇADA DE SATISFAÇÃO'],
+  ], { origin: 'A1' });
+  
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [
+    ['Inteligência de Dados para Melhoria Contínua'],
+  ], { origin: 'A2' });
+  
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [['']], { origin: 'A3' });
+  
+  // ANÁLISE DE TENDÊNCIAS
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [
+    ['📊 ANÁLISE DE TENDÊNCIAS POR PERÍODO'],
+  ], { origin: 'A4' });
+  
+  // Agrupar por mês
+  const monthlyStats: Record<string, { total: number; count: number; critical: number }> = {};
+  filteredSurveys.forEach(survey => {
+    const date = new Date(survey.created_at);
+    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    
+    if (!monthlyStats[monthKey]) {
+      monthlyStats[monthKey] = { total: 0, count: 0, critical: 0 };
+    }
+    monthlyStats[monthKey].total += survey.overall_score || 0;
+    monthlyStats[monthKey].count++;
+    if (survey.has_critical_issues) monthlyStats[monthKey].critical++;
+  });
+  
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [
+    ['Mês/Ano', 'Pesquisas', 'Nota Média', 'Críticos', 'Tendência']
+  ], { origin: 'A5' });
+  
+  const sortedMonths = Object.keys(monthlyStats).sort();
+  let prevAvg = 0;
+  sortedMonths.forEach((month, index) => {
+    const data = monthlyStats[month];
+    const avg = data.count > 0 ? data.total / data.count : 0;
+    const trend = index === 0 ? '-' : avg > prevAvg ? '↑ Melhora' : avg < prevAvg ? '↓ Piora' : '→ Estável';
+    prevAvg = avg;
+    
+    const [year, monthNum] = month.split('-');
+    const monthName = new Date(parseInt(year), parseInt(monthNum) - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    
+    XLSX.utils.sheet_add_aoa(wsAnalysis, [
+      [monthName.charAt(0).toUpperCase() + monthName.slice(1), data.count.toString(), avg.toFixed(2), data.critical.toString(), trend]
+    ], { origin: `A${6 + index}` });
+  });
+  
+  const analysisStartRow = 7 + sortedMonths.length;
+  
+  // TOP CLIENTES
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [['']], { origin: `A${analysisStartRow}` });
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [
+    ['👥 TOP CLIENTES POR VOLUME DE PESQUISAS'],
+  ], { origin: `A${analysisStartRow + 1}` });
+  
+  const clientStats: Record<string, { count: number; totalScore: number; company: string }> = {};
+  filteredSurveys.forEach(survey => {
+    const key = survey.client_email;
+    if (!clientStats[key]) {
+      clientStats[key] = { count: 0, totalScore: 0, company: survey.company };
+    }
+    clientStats[key].count++;
+    clientStats[key].totalScore += survey.overall_score || 0;
+  });
+  
+  const topClients = Object.entries(clientStats)
+    .map(([email, data]) => ({
+      email,
+      company: data.company,
+      count: data.count,
+      avg: data.count > 0 ? data.totalScore / data.count : 0
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+  
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [
+    ['E-mail', 'Empresa', 'Pesquisas', 'Nota Média']
+  ], { origin: `A${analysisStartRow + 2}` });
+  
+  topClients.forEach((client, index) => {
+    XLSX.utils.sheet_add_aoa(wsAnalysis, [
+      [client.email, client.company, client.count.toString(), client.avg.toFixed(2)]
+    ], { origin: `A${analysisStartRow + 3 + index}` });
+  });
+  
+  // PONTOS DE ATENÇÃO
+  const attentionRow = analysisStartRow + 4 + topClients.length;
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [['']], { origin: `A${attentionRow}` });
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [
+    ['⚠️ PONTOS DE ATENÇÃO PRIORITÁRIOS'],
+  ], { origin: `A${attentionRow + 1}` });
+  
+  const criticalByArea: Record<string, number> = {};
+  nonBinaryItems.filter(item => normalizeRating(item.rating) <= 6).forEach(item => {
+    const areaMatch = item.question_text.match(/^(.*?)\s*-/);
+    const area = areaMatch ? areaMatch[1].trim() : 'Outros';
+    criticalByArea[area] = (criticalByArea[area] || 0) + 1;
+  });
+  
+  XLSX.utils.sheet_add_aoa(wsAnalysis, [
+    ['Área', 'Ocorrências Críticas', 'Prioridade']
+  ], { origin: `A${attentionRow + 2}` });
+  
+  Object.entries(criticalByArea)
+    .sort(([, a], [, b]) => b - a)
+    .forEach(([area, count], index) => {
+      const priority = count >= 5 ? '🔴 ALTA' : count >= 3 ? '🟡 MÉDIA' : '🟢 BAIXA';
+      XLSX.utils.sheet_add_aoa(wsAnalysis, [
+        [area, count.toString(), priority]
+      ], { origin: `A${attentionRow + 3 + index}` });
+    });
+  
+  wsAnalysis['!cols'] = [
+    { wch: 35 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 15 }
+  ];
+  
+  if (!wsAnalysis['!merges']) wsAnalysis['!merges'] = [];
+  wsAnalysis['!merges'].push(
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } },
+    { s: { r: 3, c: 0 }, e: { r: 3, c: 4 } }
+  );
+  
+  XLSX.utils.book_append_sheet(wb, wsAnalysis, 'Análise Avançada');
+
+  // ============================================
+  // ABA 5: RECOMENDAÇÕES (Pergunta Sim/Não)
+  // ============================================
+  const binaryItems = filteredItems.filter(item => isBinaryQuestion(item.question_text));
+  
+  if (binaryItems.length > 0) {
+    const wsRecommend = XLSX.utils.aoa_to_sheet([]);
+    
+    XLSX.utils.sheet_add_aoa(wsRecommend, [
+      ['TECNOISO - ANÁLISE DE RECOMENDAÇÕES'],
+    ], { origin: 'A1' });
+    
+    XLSX.utils.sheet_add_aoa(wsRecommend, [
+      ['Pergunta: "Você recomendaria a Tecnoiso?" (Não afeta a média geral)'],
+    ], { origin: 'A2' });
+    
+    XLSX.utils.sheet_add_aoa(wsRecommend, [['']], { origin: 'A3' });
+    
+    const yesCount = binaryItems.filter(item => normalizeRating(item.rating) === 10).length;
+    const noCount = binaryItems.filter(item => normalizeRating(item.rating) !== 10).length;
+    
+    XLSX.utils.sheet_add_aoa(wsRecommend, [
+      ['📊 RESUMO DE RECOMENDAÇÕES'],
+    ], { origin: 'A4' });
+    
+    XLSX.utils.sheet_add_aoa(wsRecommend, [
+      ['Resposta', 'Quantidade', 'Percentual'],
+      ['SIM - Recomendaria', yesCount.toString(), `${binaryItems.length > 0 ? ((yesCount / binaryItems.length) * 100).toFixed(1) : 0}%`],
+      ['NÃO - Não Recomendaria', noCount.toString(), `${binaryItems.length > 0 ? ((noCount / binaryItems.length) * 100).toFixed(1) : 0}%`],
+      ['TOTAL', binaryItems.length.toString(), '100%'],
+    ], { origin: 'A5' });
+    
+    XLSX.utils.sheet_add_aoa(wsRecommend, [['']], { origin: 'A10' });
+    XLSX.utils.sheet_add_aoa(wsRecommend, [
+      ['📋 DETALHAMENTO DAS RESPOSTAS'],
+    ], { origin: 'A11' });
+    
+    XLSX.utils.sheet_add_aoa(wsRecommend, [
+      ['Data', 'Cliente', 'Empresa', 'Resposta', 'Observações']
+    ], { origin: 'A12' });
+    
+    binaryItems.forEach((item, index) => {
+      const survey = filteredSurveys.find(s => s.id === item.survey_response_id);
+      const answer = normalizeRating(item.rating) === 10 ? 'SIM' : 'NÃO';
+      
+      XLSX.utils.sheet_add_aoa(wsRecommend, [[
+        survey ? new Date(survey.created_at).toLocaleDateString('pt-BR') : '-',
+        survey?.client_name || '-',
+        survey?.company || '-',
+        answer,
+        item.comment || '-'
+      ]], { origin: `A${13 + index}` });
+    });
+    
+    wsRecommend['!cols'] = [
+      { wch: 12 }, { wch: 25 }, { wch: 25 }, { wch: 12 }, { wch: 50 }
+    ];
+    
+    if (!wsRecommend['!merges']) wsRecommend['!merges'] = [];
+    wsRecommend['!merges'].push(
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } },
+      { s: { r: 3, c: 0 }, e: { r: 3, c: 4 } },
+      { s: { r: 10, c: 0 }, e: { r: 10, c: 4 } }
+    );
+    
+    XLSX.utils.book_append_sheet(wb, wsRecommend, 'Recomendações');
+  }
+
   const filterLabel = filter === 'all' ? 'Completo' : filter === 'critical' ? 'Criticos' : 'NaoCriticos';
-  const fileName = `FRSGQ006_Registro_Ocorrencias_${filterLabel}_${new Date().toISOString().split('T')[0]}.xlsx`;
+  const fileName = `TECNOISO_Relatorio_Satisfacao_${filterLabel}_${new Date().toISOString().split('T')[0]}.xlsx`;
   
   XLSX.writeFile(wb, fileName);
   return true;
@@ -440,6 +733,7 @@ export const exportToPDF = async (
   endDate?: string
 ): Promise<boolean> => {
   const { filteredSurveys, filteredItems } = filterData(surveys, items, filter, startDate, endDate);
+  const stats = calculateAdvancedStats(filteredSurveys, filteredItems);
 
   const doc = new jsPDF('landscape', 'mm', 'a4');
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -457,9 +751,9 @@ export const exportToPDF = async (
 
   doc.setFontSize(20);
   doc.setTextColor(31, 41, 55);
-  const filterTitle = filter === 'all' ? 'Relatório Completo' : 
-                      filter === 'critical' ? 'Relatório - Itens Críticos (2.5 e 6)' : 
-                      'Relatório - Itens Não Críticos (8 e 10)';
+  const filterTitle = filter === 'all' ? 'Relatório Completo de Satisfação' : 
+                      filter === 'critical' ? 'Relatório - Itens Críticos' : 
+                      'Relatório - Itens Não Críticos';
   doc.text(filterTitle, pageWidth / 2, 20, { align: 'center' });
 
   doc.setFontSize(10);
@@ -474,39 +768,37 @@ export const exportToPDF = async (
   doc.text(dateRange, pageWidth / 2, 28, { align: 'center' });
   doc.text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`, pageWidth / 2, 33, { align: 'center' });
 
-  const criticalCount = filteredItems.filter(i => {
-    const normalized = normalizeRating(i.rating);
-    return normalized === 2.5 || normalized === 6;
-  }).length;
-  
-  const resolvedCount = filteredItems.filter(i => {
-    const normalized = normalizeRating(i.rating);
-    return normalized >= 8 || i.resolved_at !== null;
-  }).length;
-  
-  const avgScore = filteredSurveys.length > 0 
-    ? (filteredSurveys.reduce((sum, s) => sum + (s.overall_score || 0), 0) / filteredSurveys.length).toFixed(2)
-    : '0';
-
+  // Caixa de indicadores
   doc.setFillColor(248, 250, 252);
-  doc.roundedRect(14, 38, pageWidth - 28, 18, 3, 3, 'F');
+  doc.roundedRect(14, 38, pageWidth - 28, 22, 3, 3, 'F');
   
   doc.setFontSize(9);
   doc.setTextColor(31, 41, 55);
-  const summaryY = 48;
-  doc.text(`Total Pesquisas: ${filteredSurveys.length}`, 20, summaryY);
-  doc.text(`Avaliações: ${filteredItems.length}`, 70, summaryY);
-  doc.text(`Críticos (2.5-6): ${criticalCount}`, 120, summaryY);
-  doc.text(`Resolvidos: ${resolvedCount}`, 170, summaryY);
-  doc.text(`Nota Média: ${avgScore}/10`, 220, summaryY);
+  const summaryY = 46;
+  const summaryY2 = 54;
+  
+  doc.text(`Pesquisas: ${stats.totalResponses}`, 20, summaryY);
+  doc.text(`Avaliações: ${stats.totalItems}`, 65, summaryY);
+  doc.text(`Nota Média: ${stats.avgScore.toFixed(2)}/10`, 110, summaryY);
+  doc.text(`Taxa Recomendação: ${stats.recommendRate.toFixed(1)}%`, 165, summaryY);
+  doc.text(`Críticos: ${stats.criticalCount}`, 230, summaryY);
+  
+  doc.text(`Ótimo: ${stats.distribution.otimo}`, 20, summaryY2);
+  doc.text(`Bom: ${stats.distribution.bom}`, 65, summaryY2);
+  doc.text(`Regular: ${stats.distribution.regular}`, 110, summaryY2);
+  doc.text(`Ruim: ${stats.distribution.ruim}`, 165, summaryY2);
+  doc.text(`Resolvidos: ${stats.resolvedCount}`, 230, summaryY2);
 
-  const tableData = filteredItems.map(item => {
+  // Filtrar apenas itens que não são binários para a tabela
+  const nonBinaryItems = filteredItems.filter(item => !isBinaryQuestion(item.question_text));
+
+  const tableData = nonBinaryItems.map(item => {
     const survey = filteredSurveys.find(s => s.id === item.survey_response_id);
     const normalized = normalizeRating(item.rating);
     const status = getStatus(item);
     
     const resolutionDate = normalized >= 8
-      ? new Date(item.created_at).toLocaleDateString('pt-BR')
+      ? '-'
       : item.resolved_at 
       ? new Date(item.resolved_at).toLocaleDateString('pt-BR')
       : '-';
@@ -526,7 +818,7 @@ export const exportToPDF = async (
   autoTable(doc, {
     head: [['Data', 'Cliente', 'Empresa', 'Questão', 'Nota', 'Aval.', 'Status', 'Resolução']],
     body: tableData,
-    startY: 60,
+    startY: 65,
     styles: {
       fontSize: 8,
       cellPadding: 2,
@@ -585,7 +877,7 @@ export const exportToPDF = async (
       doc.setFontSize(8);
       doc.setTextColor(156, 163, 175);
       doc.text(
-        `Página ${data.pageNumber} de ${pageNumber} - Tecnoiso Sistema de Qualidade - Escala 0-10`,
+        `Página ${data.pageNumber} de ${pageNumber} - Tecnoiso Sistema de Qualidade - *Nota média exclui pergunta Sim/Não`,
         pageWidth / 2,
         pageHeight - 10,
         { align: 'center' }
@@ -594,7 +886,7 @@ export const exportToPDF = async (
   });
 
   const filterLabel = filter === 'all' ? 'Completo' : filter === 'critical' ? 'Criticos' : 'NaoCriticos';
-  const fileName = `FRSGQ006_${filterLabel}_${new Date().toISOString().split('T')[0]}.pdf`;
+  const fileName = `TECNOISO_Satisfacao_${filterLabel}_${new Date().toISOString().split('T')[0]}.pdf`;
   
   doc.save(fileName);
   return true;
