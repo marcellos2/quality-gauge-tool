@@ -195,7 +195,9 @@ export default function Survey() {
       console.log("⚠️ Tem issues críticos?", hasCriticalIssues);
 
       console.log("📝 Criando survey_response...");
+      const surveyId = crypto.randomUUID();
       const surveyPayload = {
+        id: surveyId,
         client_name: clientInfo.name,
         client_email: clientInfo.email,
         company: clientInfo.company,
@@ -206,11 +208,9 @@ export default function Survey() {
       };
       console.log("📦 Payload do survey_response:", surveyPayload);
 
-      const { data: surveyData, error: surveyError } = await supabase
+      const { error: surveyError } = await supabase
         .from("survey_responses")
-        .insert(surveyPayload)
-        .select()
-        .single();
+        .insert(surveyPayload);
 
       if (surveyError) {
         console.error("❌ Erro ao criar survey_response:", surveyError);
@@ -219,8 +219,7 @@ export default function Survey() {
       }
 
       console.log("✅ Survey response criado com sucesso!");
-      console.log("✅ ID:", surveyData.id);
-      console.log("✅ Dados:", surveyData);
+      console.log("✅ ID:", surveyId);
 
       console.log("🔧 Preparando survey_items...");
       const items = surveyQuestions.map((question) => {
@@ -238,7 +237,7 @@ export default function Survey() {
         const isCritical = (numericRating === 2.5);
         
         return {
-          survey_response_id: surveyData.id,
+          survey_response_id: surveyId,
           question_text: question.text,
           rating: numericRating,
           comment: comments[question.id] || null,
@@ -287,7 +286,7 @@ export default function Survey() {
           console.log("📧 Enviando notificação por email...");
           await supabase.functions.invoke("send-survey-notification", {
             body: {
-              surveyId: surveyData.id,
+              surveyId: surveyId,
               clientName: clientInfo.name,
               clientEmail: clientInfo.email,
               company: clientInfo.company,
