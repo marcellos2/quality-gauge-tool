@@ -1,1 +1,7 @@
 project_id = "dhwpxehdbhdeknkaogeq"
+
+[functions.send-survey-notification]
+verify_jwt = false
+
+[functions.send-resolution-email]
+verify_jwt = false
