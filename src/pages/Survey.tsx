@@ -257,10 +257,9 @@ export default function Survey() {
       });
 
       console.log("📝 Inserindo", items.length, "survey_items no Supabase...");
-      const { data: insertedData, error: itemsError } = await supabase
+      const { error: itemsError } = await supabase
         .from("survey_items")
-        .insert(items)
-        .select();
+        .insert(items);
 
       if (itemsError) {
         console.error("❌❌❌ ERRO AO INSERIR SURVEY_ITEMS ❌❌❌");
@@ -273,8 +272,6 @@ export default function Survey() {
       }
 
       console.log("✅✅✅ SURVEY_ITEMS INSERIDOS COM SUCESSO! ✅✅✅");
-      console.log("✅ Quantidade inserida:", insertedData?.length);
-      console.log("✅ Dados inseridos:", insertedData);
 
       const criticalCount = items.filter(i => i.is_critical).length;
       const treatmentCount = items.filter(i => i.rating === 6).length;
