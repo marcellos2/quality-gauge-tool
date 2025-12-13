@@ -60,39 +60,39 @@ const handler = async (req: Request): Promise<Response> => {
 <td align="center">
 <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.1);">
 <tr>
-<td style="background:linear-gradient(135deg,#0066cc,#004d99);padding:30px;text-align:center;">
+<td style="background-color:#ffffff;padding:30px;text-align:center;border-bottom:2px solid #0066cc;">
 <img src="https://i.imgur.com/YqHkQZN.png" alt="TecnoISO" width="180" style="max-width:180px;height:auto;">
-<h1 style="color:#ffffff;margin:20px 0 0 0;font-size:24px;font-weight:bold;">Feedback Tratado</h1>
+<h1 style="color:#1a1a1a;margin:20px 0 0 0;font-size:24px;font-weight:bold;">Feedback Tratado</h1>
 </td>
 </tr>
 <tr>
-<td style="padding:40px 30px;">
+<td style="padding:40px 30px;background-color:#ffffff;">
 <h2 style="color:#1a1a1a;margin:0 0 20px 0;font-size:20px;">Ola ${clientName}!</h2>
-<p style="color:#4a4a4a;font-size:16px;line-height:1.6;margin:0 0 30px 0;">Agradecemos seu feedback. Gostaríamos de informar que tratamos o item da sua avaliacao:</p>
-<table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f0f7ff;border-radius:8px;border-left:4px solid#0066cc;margin-bottom:20px;">
+<p style="color:#333333;font-size:16px;line-height:1.6;margin:0 0 30px 0;">Agradecemos seu feedback. Gostaríamos de informar que tratamos o item da sua avaliacao:</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8f9fa;border-radius:8px;border-left:4px solid #0066cc;margin-bottom:20px;">
 <tr>
 <td style="padding:20px;">
 <p style="color:#0066cc;font-size:14px;font-weight:bold;margin:0 0 10px 0;">ITEM TRATADO:</p>
-<p style="color:#333333;font-size:15px;line-height:1.5;margin:0;font-style:italic;">"${questionText}"</p>
+<p style="color:#1a1a1a;font-size:15px;line-height:1.5;margin:0;font-style:italic;">"${questionText}"</p>
 </td>
 </tr>
 </table>
-<table width="100%" cellpadding="0" cellspacing="0" style="background-color:#e8f5e9;border-radius:8px;border-left:4px solid #2e7d32;margin-bottom:30px;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f0fff4;border-radius:8px;border-left:4px solid #2e7d32;margin-bottom:30px;">
 <tr>
 <td style="padding:20px;">
 <p style="color:#2e7d32;font-size:14px;font-weight:bold;margin:0 0 10px 0;">NOSSA RESOLUCAO:</p>
-<p style="color:#333333;font-size:15px;line-height:1.5;margin:0;">${resolutionNotes || "Item verificado e resolvido pela equipe de qualidade."}</p>
+<p style="color:#1a1a1a;font-size:15px;line-height:1.5;margin:0;">${resolutionNotes || "Item verificado e resolvido pela equipe de qualidade."}</p>
 </td>
 </tr>
 </table>
 <hr style="border:none;border-top:1px solid #e0e0e0;margin:30px 0;">
-<p style="color:#666666;font-size:14px;line-height:1.6;margin:0;">Agradecemos pela confianca em nossos servicos!</p>
+<p style="color:#333333;font-size:14px;line-height:1.6;margin:0;">Agradecemos pela confianca em nossos servicos!</p>
 </td>
 </tr>
 <tr>
 <td style="background-color:#f8f9fa;padding:25px 30px;text-align:center;border-top:1px solid #e0e0e0;">
 <p style="color:#1a1a1a;font-size:16px;font-weight:bold;margin:0 0 5px 0;">Equipe TecnoISO</p>
-<p style="color:#666666;font-size:13px;margin:0;">Qualidade e Excelencia em Calibracao</p>
+<p style="color:#333333;font-size:13px;margin:0;">Qualidade e Excelencia em Calibracao</p>
 </td>
 </tr>
 </table>
