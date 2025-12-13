@@ -136,6 +136,10 @@ export default function Survey() {
   };
 
   const isCommentRequired = (questionId: number) => {
+    const question = surveyQuestions.find(q => q.id === questionId);
+    // Pergunta binária (Sim/Não) nunca exige comentário
+    if (question?.type === "binary") return false;
+    
     const rating = ratings[questionId];
     return rating !== undefined && (rating === 2.5 || rating === 6);
   };
