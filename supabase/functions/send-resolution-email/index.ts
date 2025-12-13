@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -47,21 +48,58 @@ const handler = async (req: Request): Promise<Response> => {
     const subject = `✅ Seu feedback foi tratado - TecnoISO`;
 
     const emailBody = `
-      <h2>Olá ${clientName}!</h2>
-      <p>Agradecemos seu feedback. Gostaríamos de informar que tratamos o item da sua avaliação:</p>
-      <hr>
-      <h3>Item Tratado:</h3>
-      <p><strong>${questionText}</strong></p>
-      <h3>Nossa Resolução:</h3>
-      <p>${resolutionNotes || "Item verificado e resolvido pela equipe de qualidade."}</p>
-      <hr>
-      <p>Agradecemos pela confiança em nossos serviços!</p>
-      <p><strong>Equipe TecnoISO</strong></p>
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="background: linear-gradient(135deg, #10b981, #059669); padding: 20px; border-radius: 10px 10px 0 0;">
+          <h1 style="color: white; margin: 0; font-size: 24px;">✅ Feedback Tratado</h1>
+        </div>
+        <div style="background: #f9fafb; padding: 30px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 10px 10px;">
+          <h2 style="color: #1f2937; margin-top: 0;">Olá ${clientName}!</h2>
+          <p style="color: #4b5563; line-height: 1.6;">Agradecemos seu feedback. Gostaríamos de informar que tratamos o item da sua avaliação:</p>
+          
+          <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981; margin: 20px 0;">
+            <h3 style="color: #1f2937; margin-top: 0;">📋 Item Tratado:</h3>
+            <p style="color: #4b5563; font-style: italic;">"${questionText}"</p>
+          </div>
+          
+          <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3b82f6; margin: 20px 0;">
+            <h3 style="color: #1f2937; margin-top: 0;">💬 Nossa Resolução:</h3>
+            <p style="color: #4b5563;">${resolutionNotes || "Item verificado e resolvido pela equipe de qualidade."}</p>
+          </div>
+          
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;">
+          <p style="color: #6b7280; font-size: 14px;">Agradecemos pela confiança em nossos serviços!</p>
+          <p style="color: #1f2937; font-weight: bold;">Equipe TecnoISO</p>
+        </div>
+      </div>
     `;
 
-    console.log("📧 Resolution email prepared for:", clientEmail);
-    console.log("📧 Subject:", subject);
-    console.log("✅ Resolution notification logged successfully");
+    console.log("📧 Connecting to Gmail SMTP...");
+    
+    const client = new SMTPClient({
+      connection: {
+        hostname: "smtp.gmail.com",
+        port: 465,
+        tls: true,
+        auth: {
+          username: gmailUser.trim(),
+          password: gmailPassword.trim(),
+        },
+      },
+    });
+
+    console.log("📧 Sending email to:", clientEmail);
+    
+    await client.send({
+      from: gmailUser.trim(),
+      to: clientEmail,
+      subject: subject,
+      content: "Seu feedback foi tratado - TecnoISO",
+      html: emailBody,
+    });
+
+    await client.close();
+
+    console.log("✅ Email sent successfully to:", clientEmail);
 
     // Log the notification for audit trail
     console.log("📋 AUDIT LOG:", {
@@ -71,13 +109,13 @@ const handler = async (req: Request): Promise<Response> => {
       clientName,
       questionText,
       resolutionNotes: resolutionNotes?.substring(0, 100),
-      fromEmail: gmailUser,
+      status: "sent",
     });
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: "Resolution email logged successfully",
+        message: "Resolution email sent successfully",
         details: { clientEmail, questionText }
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
