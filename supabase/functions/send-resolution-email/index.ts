@@ -45,33 +45,62 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
-    const subject = `✅ Seu feedback foi tratado - TecnoISO`;
+    const subject = "Seu feedback foi tratado - TecnoISO";
 
-    const emailBody = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="background: linear-gradient(135deg, #10b981, #059669); padding: 20px; border-radius: 10px 10px 0 0;">
-          <h1 style="color: white; margin: 0; font-size: 24px;">✅ Feedback Tratado</h1>
-        </div>
-        <div style="background: #f9fafb; padding: 30px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 10px 10px;">
-          <h2 style="color: #1f2937; margin-top: 0;">Olá ${clientName}!</h2>
-          <p style="color: #4b5563; line-height: 1.6;">Agradecemos seu feedback. Gostaríamos de informar que tratamos o item da sua avaliação:</p>
-          
-          <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981; margin: 20px 0;">
-            <h3 style="color: #1f2937; margin-top: 0;">📋 Item Tratado:</h3>
-            <p style="color: #4b5563; font-style: italic;">"${questionText}"</p>
-          </div>
-          
-          <div style="background: white; padding: 20px; border-radius: 8px; border-left: 4px solid #3b82f6; margin: 20px 0;">
-            <h3 style="color: #1f2937; margin-top: 0;">💬 Nossa Resolução:</h3>
-            <p style="color: #4b5563;">${resolutionNotes || "Item verificado e resolvido pela equipe de qualidade."}</p>
-          </div>
-          
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;">
-          <p style="color: #6b7280; font-size: 14px;">Agradecemos pela confiança em nossos serviços!</p>
-          <p style="color: #1f2937; font-weight: bold;">Equipe TecnoISO</p>
-        </div>
-      </div>
-    `;
+    const emailBody = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feedback Tratado</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f5f5;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f5f5f5;padding:40px 20px;">
+<tr>
+<td align="center">
+<table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.1);">
+<tr>
+<td style="background:linear-gradient(135deg,#0066cc,#004d99);padding:30px;text-align:center;">
+<img src="https://i.imgur.com/YqHkQZN.png" alt="TecnoISO" width="180" style="max-width:180px;height:auto;">
+<h1 style="color:#ffffff;margin:20px 0 0 0;font-size:24px;font-weight:bold;">Feedback Tratado</h1>
+</td>
+</tr>
+<tr>
+<td style="padding:40px 30px;">
+<h2 style="color:#1a1a1a;margin:0 0 20px 0;font-size:20px;">Ola ${clientName}!</h2>
+<p style="color:#4a4a4a;font-size:16px;line-height:1.6;margin:0 0 30px 0;">Agradecemos seu feedback. Gostaríamos de informar que tratamos o item da sua avaliacao:</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f0f7ff;border-radius:8px;border-left:4px solid#0066cc;margin-bottom:20px;">
+<tr>
+<td style="padding:20px;">
+<p style="color:#0066cc;font-size:14px;font-weight:bold;margin:0 0 10px 0;">ITEM TRATADO:</p>
+<p style="color:#333333;font-size:15px;line-height:1.5;margin:0;font-style:italic;">"${questionText}"</p>
+</td>
+</tr>
+</table>
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color:#e8f5e9;border-radius:8px;border-left:4px solid #2e7d32;margin-bottom:30px;">
+<tr>
+<td style="padding:20px;">
+<p style="color:#2e7d32;font-size:14px;font-weight:bold;margin:0 0 10px 0;">NOSSA RESOLUCAO:</p>
+<p style="color:#333333;font-size:15px;line-height:1.5;margin:0;">${resolutionNotes || "Item verificado e resolvido pela equipe de qualidade."}</p>
+</td>
+</tr>
+</table>
+<hr style="border:none;border-top:1px solid #e0e0e0;margin:30px 0;">
+<p style="color:#666666;font-size:14px;line-height:1.6;margin:0;">Agradecemos pela confianca em nossos servicos!</p>
+</td>
+</tr>
+<tr>
+<td style="background-color:#f8f9fa;padding:25px 30px;text-align:center;border-top:1px solid #e0e0e0;">
+<p style="color:#1a1a1a;font-size:16px;font-weight:bold;margin:0 0 5px 0;">Equipe TecnoISO</p>
+<p style="color:#666666;font-size:13px;margin:0;">Qualidade e Excelencia em Calibracao</p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>`;
 
     console.log("📧 Connecting to Gmail SMTP...");
     
@@ -101,7 +130,6 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log("✅ Email sent successfully to:", clientEmail);
 
-    // Log the notification for audit trail
     console.log("📋 AUDIT LOG:", {
       timestamp: new Date().toISOString(),
       type: "resolution_notification",
