@@ -359,10 +359,22 @@ export default function Dashboard() {
         survey.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
         survey.client_email.toLowerCase().includes(searchTerm.toLowerCase());
       
+      // Verifica os itens da pesquisa para determinar o status real
+      const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
+      const itemsNeedingResolution = surveyItemsList.filter(item => {
+        const normalized = normalizeRating(item.rating);
+        return normalized === 2.5 || normalized === 6;
+      });
+      const hasUnresolvedItems = itemsNeedingResolution.some(item => !item.resolved_at);
+      const hasCriticalUnresolved = surveyItemsList.some(item => {
+        const normalized = normalizeRating(item.rating);
+        return normalized === 2.5 && !item.resolved_at;
+      });
+      
       const matchesStatus = statusFilter === "all" ||
-        (statusFilter === "critical" && survey.has_critical_issues) ||
-        (statusFilter === "pending" && survey.status === "pending") ||
-        (statusFilter === "resolved" && survey.status === "resolved");
+        (statusFilter === "critical" && hasCriticalUnresolved) ||
+        (statusFilter === "pending" && hasUnresolvedItems) ||
+        (statusFilter === "resolved" && !hasUnresolvedItems);
       
       return matchesSearch && matchesStatus;
     });
@@ -381,8 +393,21 @@ export default function Dashboard() {
     });
   };
 
-  const getCriticalSurveys = () => surveys.filter(s => s.has_critical_issues);
-  const getPendingSurveys = () => surveys.filter(s => s.status === "pending");
+  const getCriticalSurveys = () => surveys.filter(survey => {
+    const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
+    return surveyItemsList.some(item => {
+      const normalized = normalizeRating(item.rating);
+      return normalized === 2.5 && !item.resolved_at;
+    });
+  });
+  
+  const getPendingSurveys = () => surveys.filter(survey => {
+    const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
+    return surveyItemsList.some(item => {
+      const normalized = normalizeRating(item.rating);
+      return (normalized === 2.5 || normalized === 6) && !item.resolved_at;
+    });
+  });
   
   const getTotalClients = () => {
     const uniqueClients = new Set(surveys.map(s => `${s.client_name}-${s.company}`));
@@ -391,16 +416,13 @@ export default function Dashboard() {
 
   const getResolvedSurveys = () => {
     return surveys.filter(survey => {
-      const surveyItems = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-      const criticalItems = surveyItems.filter(item => item.is_critical);
-      // Considera resolvido se não tem críticos OU se todos os críticos que precisam de resolução (2.5 e 6) estão resolvidos
-      return criticalItems.length === 0 || criticalItems.every(item => {
+      const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
+      const itemsNeedingResolution = surveyItemsList.filter(item => {
         const normalized = normalizeRating(item.rating);
-        // Notas 8 e 10 são consideradas automaticamente resolvidas
-        if (normalized >= 8) return true;
-        // Notas 2.5 e 6 precisam de resolução manual
-        return item.resolved_at !== null;
+        return normalized === 2.5 || normalized === 6;
       });
+      // Considera resolvido se não tem itens que precisam de resolução OU se todos estão resolvidos
+      return itemsNeedingResolution.length === 0 || itemsNeedingResolution.every(item => item.resolved_at !== null);
     });
   };
 
