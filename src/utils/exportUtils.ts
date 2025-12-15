@@ -1072,7 +1072,7 @@ export const exportToExcel = async (
 
     // Finalizar
     const filterLabel = filter === "all" ? "Completo" : filter === "critical" ? "Criticos" : "NaoCriticos";
-    const fileName = `TECNOISO_Relatorio_Satisfacao_${filterLabel}_${new Date().toISOString().split("T")[0]}.xlsx`;
+    const fileName = `FRSGQ 026 - Registro de Ocorrências${filterLabel}_${new Date().toISOString().split("T")[0]}.xlsx`;
 
     const buffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
