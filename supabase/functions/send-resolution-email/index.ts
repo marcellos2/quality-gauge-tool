@@ -67,7 +67,7 @@ const handler = async (req: Request): Promise<Response> => {
 </tr>
 <tr>
 <td style="padding:40px 30px;background-color:#ffffff;">
-<h2 style="color:#1a1a1a;margin:0 0 20px 0;font-size:20px;">Ola ${clientName}!</h2>
+<h2 style="color:#1a1a1a;margin:0 0 20px 0;font-size:20px;">Olá ${clientName}!</h2>
 <p style="color:#333333;font-size:16px;line-height:1.6;margin:0 0 30px 0;">Agradecemos seu feedback. Gostaríamos de informar que tratamos o item da sua avaliacao:</p>
 <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8f9fa;border-radius:8px;border-left:4px solid #0066cc;margin-bottom:20px;">
 <tr>
