@@ -52,15 +52,91 @@ interface SurveyItem {
 // Cores Tecnoiso
 const COLORS = {
   red: '#e53935',
+  redLight: '#ef5350',
+  redDark: '#c62828',
   black: '#1a1a1a',
   gray: '#666666',
   lightGray: '#f5f5f5',
   green: '#4caf50',
+  greenLight: '#66bb6a',
+  greenDark: '#388e3c',
   yellow: '#ff9800',
+  yellowLight: '#ffb74d',
+  blue: '#2196f3',
+  blueLight: '#64b5f6',
+  purple: '#9c27b0',
   white: '#ffffff'
 };
 
 const CHART_COLORS = [COLORS.red, COLORS.black, COLORS.green, COLORS.yellow];
+
+const CustomTooltip = ({ active, payload, label }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-white/95 backdrop-blur-sm border border-gray-200 rounded-xl shadow-xl p-4 min-w-[160px]">
+        <p className="font-bold text-gray-900 text-sm border-b pb-2 mb-2">{label}</p>
+        {payload.map((entry: any, index: number) => (
+          <div key={index} className="flex items-center justify-between gap-4 py-1">
+            <div className="flex items-center gap-2">
+              <div 
+                className="w-3 h-3 rounded-full" 
+                style={{ backgroundColor: entry.color || entry.fill }}
+              />
+              <span className="text-gray-600 text-sm">{entry.name}</span>
+            </div>
+            <span className="font-bold text-gray-900">{typeof entry.value === 'number' ? entry.value.toFixed(1) : entry.value}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return null;
+};
+
+const CustomPieTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
+    const data = payload[0];
+    return (
+      <div className="bg-white/95 backdrop-blur-sm border border-gray-200 rounded-xl shadow-xl p-4">
+        <div className="flex items-center gap-3">
+          <div 
+            className="w-4 h-4 rounded-full shadow-sm" 
+            style={{ backgroundColor: data.payload.fill || data.payload.color }}
+          />
+          <div>
+            <p className="font-bold text-gray-900">{data.name}</p>
+            <p className="text-2xl font-bold" style={{ color: data.payload.fill || data.payload.color }}>
+              {data.value}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return null;
+};
+
+const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, name, value }: any) => {
+  const RADIAN = Math.PI / 180;
+  const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+  const x = cx + radius * Math.cos(-midAngle * RADIAN);
+  const y = cy + radius * Math.sin(-midAngle * RADIAN);
+
+  if (percent < 0.05) return null;
+
+  return (
+    <text 
+      x={x} 
+      y={y} 
+      fill="white" 
+      textAnchor="middle" 
+      dominantBaseline="central"
+      className="font-bold text-sm drop-shadow-md"
+    >
+      {value}
+    </text>
+  );
+};
 
 // Função para normalizar ratings antigos (1-5) para nova escala (0-10)
 const normalizeRating = (rating: number): number => {
@@ -511,157 +587,174 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-muted flex">
-      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-gray-500 text-white transition-all duration-300 flex flex-col`}>
-        <div className="p-4 border-b border-gray-600 flex items-center justify-between">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900 flex">
+      <aside className={`${sidebarOpen ? 'w-72' : 'w-20'} bg-gradient-to-b from-slate-100 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 transition-all duration-500 ease-out flex flex-col shadow-2xl relative overflow-hidden border-r border-slate-200 dark:border-slate-700`}>
+        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiMwMDAiIGZpbGwtb3BhY2l0eT0iMC4wMiI+PHBhdGggZD0iTTM2IDM0djItSDI0di0yaDEyek0zNiAyNHYySDI0di0yaDEyeiIvPjwvZz48L2c+PC9zdmc+')] opacity-50" />
+        
+        <div className="p-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between relative z-10">
           {sidebarOpen && (
-            <img 
-              src="https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png" 
-              alt="Tecnoiso" 
-              className="h-10 object-contain"
-            />
+            <div className="flex items-center gap-3">
+              <img 
+                src="https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png" 
+                alt="Tecnoiso" 
+                className="h-10 object-contain"
+              />
+            </div>
           )}
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="ml-auto text-white hover:bg-gray-600"
+            className="ml-auto text-slate-600 dark:text-white/80 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 rounded-xl transition-all duration-300"
           >
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
         </div>
 
-        <nav className="flex-1 p-4 space-y-2">
+        <nav className="flex-1 p-4 space-y-1.5 relative z-10">
           {[
-            { id: "overview", icon: Home, label: "Visão Geral" },
-            { id: "surveys", icon: FileText, label: "Pesquisas" },
-            { id: "analytics", icon: BarChart3, label: "Análises" },
-            { id: "settings", icon: Settings, label: "Configurações" }
+            { id: "overview", icon: Home, label: "Visão Geral", color: "from-blue-500 to-blue-600" },
+            { id: "surveys", icon: FileText, label: "Pesquisas", color: "from-emerald-500 to-emerald-600" },
+            { id: "analytics", icon: BarChart3, label: "Análises", color: "from-purple-500 to-purple-600" },
+            { id: "settings", icon: Settings, label: "Configurações", color: "from-orange-500 to-orange-600" }
           ].map(item => (
-            <Button
+            <button
               key={item.id}
-              variant="ghost"
-              className={`w-full justify-start ${
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-300 ${
                 activeTab === item.id 
-                  ? 'bg-primary text-primary-foreground hover:bg-primary/90' 
-                  : 'text-white hover:bg-gray-600'
+                  ? `bg-gradient-to-r ${item.color} text-white shadow-lg scale-[1.02]` 
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10'
               }`}
               onClick={() => setActiveTab(item.id)}
             >
-              <item.icon className="h-5 w-5 mr-3" />
-              {sidebarOpen && item.label}
-            </Button>
+              <div className={`p-2 rounded-lg ${activeTab === item.id ? 'bg-white/20' : 'bg-slate-200 dark:bg-white/5'} transition-colors`}>
+                <item.icon className="h-5 w-5" />
+              </div>
+              {sidebarOpen && <span className="text-sm">{item.label}</span>}
+            </button>
           ))}
         </nav>
 
-        <div className="p-4 border-t border-gray-600">
-          <Button
-            variant="ghost"
-            className="w-full justify-start text-red-400 hover:text-red-300 hover:bg-red-950"
+        <div className="p-4 border-t border-slate-200 dark:border-slate-700 relative z-10">
+          <button
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all duration-300 font-medium"
             onClick={handleLogout}
           >
-            <LogOut className="h-5 w-5 mr-3" />
-            {sidebarOpen && "Sair"}
-          </Button>
+            <div className="p-2 rounded-lg bg-red-100 dark:bg-red-500/10">
+              <LogOut className="h-5 w-5" />
+            </div>
+            {sidebarOpen && <span className="text-sm">Sair</span>}
+          </button>
         </div>
       </aside>
 
       <main className="flex-1 overflow-auto">
-        <header className="bg-card border-b sticky top-0 z-40">
-          <div className="px-6 py-4 flex items-center justify-between">
+        <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/50 dark:border-slate-700/50 sticky top-0 z-40 shadow-sm">
+          <div className="px-8 py-5 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={() => navigate("/")}
                 title="Voltar para home"
+                className="hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
               >
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
-                <h1 className="text-2xl font-bold text-foreground">
+                <h1 className="text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">
                   Painel da Qualidade
                 </h1>
-                <p className="text-sm text-muted-foreground">Sistema de Gestão de Satisfação</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Sistema de Gestão de Satisfação</p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="text-sm text-muted-foreground hidden md:block">
-                {new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            <div className="flex items-center gap-4">
+              <div className="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl text-sm text-slate-600 dark:text-slate-300 hidden md:block font-medium">
+                📅 {new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
               </div>
             </div>
           </div>
         </header>
 
-        <div className="p-6">
+        <div className="p-8">
           {loading ? (
             <div className="flex items-center justify-center h-96">
               <div className="text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-                <p className="text-muted-foreground">Carregando dados...</p>
+                <div className="relative">
+                  <div className="animate-spin rounded-full h-16 w-16 border-4 border-slate-200 border-t-red-500 mx-auto"></div>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="h-8 w-8 rounded-full bg-gradient-to-br from-red-500 to-red-600 animate-pulse"></div>
+                  </div>
+                </div>
+                <p className="text-slate-500 mt-4 font-medium">Carregando dados...</p>
               </div>
             </div>
           ) : (
             <>
               {activeTab === "overview" && (
-                <div className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                    <Card className="p-5 border-l-4 border-l-primary bg-card">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-primary/10">
-                          <AlertCircle className="w-6 h-6 text-primary" />
+                <div className="space-y-8">
+                  <div className="grid grid-cols-1 md:grid-cols-5 gap-5">
+                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-red-500/5 hover:shadow-xl hover:shadow-red-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
+                      <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent" />
+                      <div className="relative flex items-center gap-4">
+                        <div className="p-3 rounded-xl bg-gradient-to-br from-red-500 to-red-600 shadow-lg shadow-red-500/30 group-hover:scale-110 transition-transform duration-300">
+                          <AlertCircle className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Críticas</p>
-                          <p className="text-2xl font-bold text-primary">{getCriticalSurveys().length}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Críticas</p>
+                          <p className="text-3xl font-bold text-red-600 dark:text-red-400">{getCriticalSurveys().length}</p>
                         </div>
                       </div>
                     </Card>
 
-                    <Card className="p-5 border-l-4 border-l-yellow-500 bg-card">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-yellow-500/10">
-                          <Clock className="w-6 h-6 text-yellow-600" />
+                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-amber-500/5 hover:shadow-xl hover:shadow-amber-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
+                      <div className="absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent" />
+                      <div className="relative flex items-center gap-4">
+                        <div className="p-3 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 shadow-lg shadow-amber-500/30 group-hover:scale-110 transition-transform duration-300">
+                          <Clock className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Pendentes</p>
-                          <p className="text-2xl font-bold text-yellow-600">{getPendingSurveys().length}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Pendentes</p>
+                          <p className="text-3xl font-bold text-amber-600 dark:text-amber-400">{getPendingSurveys().length}</p>
                         </div>
                       </div>
                     </Card>
 
-                    <Card className="p-5 border-l-4 border-l-green-500 bg-card">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-green-500/10">
-                          <CheckCircle2 className="w-6 h-6 text-green-600" />
+                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-emerald-500/5 hover:shadow-xl hover:shadow-emerald-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
+                      <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent" />
+                      <div className="relative flex items-center gap-4">
+                        <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-500/30 group-hover:scale-110 transition-transform duration-300">
+                          <CheckCircle2 className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Resolvidas</p>
-                          <p className="text-2xl font-bold text-green-600">{getResolvedSurveys().length}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Resolvidas</p>
+                          <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">{getResolvedSurveys().length}</p>
                         </div>
                       </div>
                     </Card>
 
-                    <Card className="p-5 border-l-4 border-l-secondary bg-card">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-secondary/10">
-                          <Users className="w-6 h-6 text-secondary-foreground" />
+                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-violet-500/5 hover:shadow-xl hover:shadow-violet-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
+                      <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent" />
+                      <div className="relative flex items-center gap-4">
+                        <div className="p-3 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30 group-hover:scale-110 transition-transform duration-300">
+                          <Users className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Clientes</p>
-                          <p className="text-2xl font-bold text-foreground">{getTotalClients()}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Clientes</p>
+                          <p className="text-3xl font-bold text-violet-600 dark:text-violet-400">{getTotalClients()}</p>
                         </div>
                       </div>
                     </Card>
 
-                    <Card className="p-5 border-l-4 border-l-blue-500 bg-card">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-blue-500/10">
-                          <TrendingUp className="w-6 h-6 text-blue-600" />
+                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-blue-500/5 hover:shadow-xl hover:shadow-blue-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
+                      <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent" />
+                      <div className="relative flex items-center gap-4">
+                        <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg shadow-blue-500/30 group-hover:scale-110 transition-transform duration-300">
+                          <TrendingUp className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Satisfação</p>
-                          <p className="text-2xl font-bold text-blue-600">{getOverallAverageScore()}<span className="text-sm font-normal">/10</span></p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Satisfação</p>
+                          <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">{getOverallAverageScore()}<span className="text-base font-medium text-slate-400">/10</span></p>
                         </div>
                       </div>
                     </Card>
@@ -669,62 +762,126 @@ export default function Dashboard() {
 
                   {surveys.length > 0 && (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      <Card className="p-6">
+                      <Card className="p-6 bg-gradient-to-br from-card to-card/80 shadow-lg hover:shadow-xl transition-shadow">
                         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
                           <Activity className="h-5 w-5 text-primary" />
                           Tendência de Satisfação
                         </h3>
-                        <ResponsiveContainer width="100%" height={250}>
-                          <AreaChart data={satisfactionTrend}>
+                        <ResponsiveContainer width="100%" height={280}>
+                          <AreaChart data={satisfactionTrend} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                             <defs>
                               <linearGradient id="colorNota" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor={COLORS.red} stopOpacity={0.3}/>
-                                <stop offset="95%" stopColor={COLORS.red} stopOpacity={0}/>
+                                <stop offset="0%" stopColor={COLORS.red} stopOpacity={0.6}/>
+                                <stop offset="50%" stopColor={COLORS.redLight} stopOpacity={0.3}/>
+                                <stop offset="100%" stopColor={COLORS.red} stopOpacity={0.05}/>
                               </linearGradient>
+                              <linearGradient id="colorPesquisas" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor={COLORS.blue} stopOpacity={0.5}/>
+                                <stop offset="100%" stopColor={COLORS.blue} stopOpacity={0.05}/>
+                              </linearGradient>
+                              <filter id="shadow" height="200%">
+                                <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor={COLORS.red} floodOpacity="0.3"/>
+                              </filter>
                             </defs>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                            <XAxis dataKey="mes" stroke="#666" />
-                            <YAxis domain={[0, 10]} stroke="#666" />
-                            <Tooltip 
-                              contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+                            <XAxis 
+                              dataKey="mes" 
+                              stroke="#888" 
+                              tick={{ fill: '#666', fontSize: 12 }}
+                              axisLine={{ stroke: '#e5e7eb' }}
                             />
+                            <YAxis 
+                              domain={[0, 10]} 
+                              stroke="#888"
+                              tick={{ fill: '#666', fontSize: 12 }}
+                              axisLine={{ stroke: '#e5e7eb' }}
+                            />
+                            <Tooltip content={<CustomTooltip />} />
                             <Area 
                               type="monotone" 
                               dataKey="nota" 
                               stroke={COLORS.red}
-                              strokeWidth={2}
+                              strokeWidth={3}
                               fillOpacity={1} 
                               fill="url(#colorNota)" 
                               name="Nota Média"
+                              animationDuration={1500}
+                              animationEasing="ease-out"
+                              dot={{ fill: COLORS.red, strokeWidth: 2, r: 4, stroke: '#fff' }}
+                              activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2, filter: 'url(#shadow)' }}
+                            />
+                            <Line 
+                              type="monotone" 
+                              dataKey="pesquisas" 
+                              stroke={COLORS.blue}
+                              strokeWidth={2}
+                              strokeDasharray="5 5"
+                              name="Pesquisas"
+                              dot={false}
+                              animationDuration={1500}
                             />
                           </AreaChart>
                         </ResponsiveContainer>
+                        <div className="flex justify-center gap-6 mt-4 text-sm">
+                          <div className="flex items-center gap-2">
+                            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS.red }} />
+                            <span className="text-muted-foreground">Nota Média</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="w-3 h-0.5" style={{ backgroundColor: COLORS.blue, borderStyle: 'dashed' }} />
+                            <span className="text-muted-foreground">Nº Pesquisas</span>
+                          </div>
+                        </div>
                       </Card>
 
-                      <Card className="p-6">
+                      <Card className="p-6 bg-gradient-to-br from-card to-card/80 shadow-lg hover:shadow-xl transition-shadow">
                         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
                           <PieChartIcon className="h-5 w-5 text-primary" />
                           Distribuição de Status
                         </h3>
-                        <ResponsiveContainer width="100%" height={250}>
+                        <ResponsiveContainer width="100%" height={280}>
                           <PieChart>
+                            <defs>
+                              <filter id="pieShadow" height="130%">
+                                <feDropShadow dx="0" dy="3" stdDeviation="3" floodOpacity="0.3"/>
+                              </filter>
+                            </defs>
                             <Pie
                               data={statusData}
                               cx="50%"
                               cy="50%"
-                              innerRadius={60}
-                              outerRadius={90}
-                              paddingAngle={5}
+                              innerRadius={65}
+                              outerRadius={100}
+                              paddingAngle={4}
                               dataKey="value"
-                              label={({ name, value }) => `${name}: ${value}`}
+                              labelLine={false}
+                              label={renderCustomizedLabel}
+                              animationBegin={0}
+                              animationDuration={1200}
+                              animationEasing="ease-out"
+                              style={{ filter: 'url(#pieShadow)' }}
                             >
                               {statusData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.fill} />
+                                <Cell 
+                                  key={`cell-${index}`} 
+                                  fill={entry.fill}
+                                  stroke="#fff"
+                                  strokeWidth={2}
+                                />
                               ))}
                             </Pie>
-                            <Tooltip />
+                            <Tooltip content={<CustomPieTooltip />} />
                           </PieChart>
                         </ResponsiveContainer>
+                        <div className="flex justify-center gap-4 flex-wrap mt-2">
+                          {statusData.map((entry, index) => (
+                            <div key={index} className="flex items-center gap-2 px-3 py-1 rounded-full bg-muted/50">
+                              <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: entry.fill }} />
+                              <span className="text-sm text-muted-foreground">{entry.name}</span>
+                              <span className="font-bold text-foreground">{entry.value}</span>
+                            </div>
+                          ))}
+                        </div>
                       </Card>
                     </div>
                   )}
@@ -733,23 +890,23 @@ export default function Dashboard() {
 
               {activeTab === "surveys" && (
                 <div className="space-y-6">
-                  <Card className="p-4">
+                  <Card className="p-5 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
                     <div className="flex flex-col md:flex-row gap-4">
                       <div className="flex-1 relative">
-                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-slate-400" />
                         <Input
                           placeholder="Buscar por cliente, empresa ou email..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
-                          className="pl-10"
+                          className="pl-12 h-12 bg-slate-50 dark:bg-slate-900 border-0 rounded-xl text-base focus:ring-2 focus:ring-blue-500/20"
                         />
                       </div>
                       <Select value={statusFilter} onValueChange={setStatusFilter}>
-                        <SelectTrigger className="w-full md:w-48">
-                          <Filter className="h-4 w-4 mr-2" />
+                        <SelectTrigger className="w-full md:w-52 h-12 bg-slate-50 dark:bg-slate-900 border-0 rounded-xl">
+                          <Filter className="h-4 w-4 mr-2 text-slate-400" />
                           <SelectValue placeholder="Filtrar por status" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="rounded-xl border-0 shadow-xl">
                           <SelectItem value="all">Todos</SelectItem>
                           <SelectItem value="critical">Críticos</SelectItem>
                           <SelectItem value="pending">Pendentes</SelectItem>
@@ -759,72 +916,112 @@ export default function Dashboard() {
                     </div>
                   </Card>
 
-                  <div className="text-sm text-muted-foreground">
-                    Mostrando {filteredSurveys.length} de {surveys.length} pesquisas
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-slate-500 font-medium">
+                      Mostrando <span className="text-slate-900 dark:text-white font-bold">{filteredSurveys.length}</span> de <span className="text-slate-900 dark:text-white font-bold">{surveys.length}</span> pesquisas
+                    </p>
                   </div>
 
                   <div className="space-y-4">
                     {filteredSurveys.length > 0 ? (
                       filteredSurveys.map((survey) => (
-                        <Card key={survey.id} className="p-5 hover:shadow-md transition-all bg-card">
-                          <div className="flex justify-between items-start">
-                            <div className="space-y-2 flex-1 cursor-pointer" onClick={() => handleViewSurvey(survey)}>
-                              <div className="flex items-center gap-3 flex-wrap">
-                                <h3 className="text-lg font-semibold text-foreground">{survey.client_name}</h3>
-                                {survey.has_critical_issues && (
-                                  <Badge className="bg-primary text-primary-foreground">⚠ Crítico</Badge>
-                                )}
-                                <Badge
-                                  variant="outline"
-                                  className={
-                                    survey.status === "resolved"
-                                      ? "bg-green-100 text-green-800 border-green-300"
-                                      : survey.status === "in_progress"
-                                      ? "bg-yellow-100 text-yellow-800 border-yellow-300"
-                                      : "bg-gray-100 text-gray-800 border-gray-300"
-                                  }
-                                >
-                                  {survey.status === "resolved" ? "✓ Resolvido" : survey.status === "in_progress" ? "Em Progresso" : "Pendente"}
-                                </Badge>
-                              </div>
-
-                              <div className="text-sm text-muted-foreground space-y-1">
-                                <p>🏢 {survey.company}</p>
-                                <p>📧 {survey.client_email}</p>
-                                <p>📅 {new Date(survey.created_at).toLocaleDateString('pt-BR')}</p>
-                              </div>
-
-                              <div className="flex items-center gap-4 mt-2">
-                                <div className="flex items-center gap-2">
-                                  <div className="bg-muted rounded-full h-2 w-24">
-                                    <div 
-                                      className="bg-primary rounded-full h-2 transition-all" 
-                                      style={{ width: `${((survey.overall_score || 0) / 10) * 100}%` }}
-                                    />
+                        <Card key={survey.id} className="group p-0 bg-white dark:bg-slate-800/50 border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-2xl overflow-hidden">
+                          <div className="flex">
+                            <div 
+                              className={`w-1.5 ${
+                                survey.has_critical_issues 
+                                  ? 'bg-gradient-to-b from-red-500 to-red-600' 
+                                  : survey.status === 'resolved'
+                                  ? 'bg-gradient-to-b from-emerald-500 to-emerald-600'
+                                  : 'bg-gradient-to-b from-amber-500 to-amber-600'
+                              }`}
+                            />
+                            <div className="flex-1 p-6">
+                              <div className="flex justify-between items-start">
+                                <div className="space-y-3 flex-1 cursor-pointer" onClick={() => handleViewSurvey(survey)}>
+                                  <div className="flex items-center gap-3 flex-wrap">
+                                    <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors">{survey.client_name}</h3>
+                                    {survey.has_critical_issues && (
+                                      <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-full shadow-sm">
+                                        ⚠ Crítico
+                                      </span>
+                                    )}
+                                    <span
+                                      className={`px-3 py-1 text-xs font-semibold rounded-full ${
+                                        survey.status === "resolved"
+                                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                                          : survey.status === "in_progress"
+                                          ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                                          : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                                      }`}
+                                    >
+                                      {survey.status === "resolved" ? "✓ Resolvido" : survey.status === "in_progress" ? "Em Progresso" : "Pendente"}
+                                    </span>
                                   </div>
-                                  <span className="text-sm font-medium">{survey.overall_score?.toFixed(1)}/10</span>
+
+                                  <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+                                    <span className="flex items-center gap-2">
+                                      <span className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-xs">🏢</span>
+                                      {survey.company}
+                                    </span>
+                                    <span className="flex items-center gap-2">
+                                      <span className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-xs">📧</span>
+                                      {survey.client_email}
+                                    </span>
+                                    <span className="flex items-center gap-2">
+                                      <span className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-xs">📅</span>
+                                      {new Date(survey.created_at).toLocaleDateString('pt-BR')}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center gap-4 pt-2">
+                                    <div className="flex items-center gap-3">
+                                      <div className="w-32 h-2.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                                        <div 
+                                          className={`h-full rounded-full transition-all duration-500 ${
+                                            (survey.overall_score || 0) >= 8 
+                                              ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' 
+                                              : (survey.overall_score || 0) >= 6
+                                              ? 'bg-gradient-to-r from-amber-500 to-amber-400'
+                                              : 'bg-gradient-to-r from-red-500 to-red-400'
+                                          }`}
+                                          style={{ width: `${((survey.overall_score || 0) / 10) * 100}%` }}
+                                        />
+                                      </div>
+                                      <span className={`text-sm font-bold ${
+                                        (survey.overall_score || 0) >= 8 
+                                          ? 'text-emerald-600' 
+                                          : (survey.overall_score || 0) >= 6
+                                          ? 'text-amber-600'
+                                          : 'text-red-600'
+                                      }`}>{survey.overall_score?.toFixed(1)}/10</span>
+                                    </div>
+                                  </div>
                                 </div>
+
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl opacity-0 group-hover:opacity-100 transition-all"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSurveyToDelete(survey);
+                                  }}
+                                >
+                                  <Trash2 className="h-5 w-5" />
+                                </Button>
                               </div>
                             </div>
-
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSurveyToDelete(survey);
-                              }}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
                           </div>
                         </Card>
                       ))
                     ) : (
-                      <Card className="p-12 text-center">
-                        <FileText className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                        <p className="text-muted-foreground">Nenhuma pesquisa encontrada</p>
+                      <Card className="p-16 text-center bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
+                        <div className="p-4 bg-slate-100 dark:bg-slate-700 rounded-full w-fit mx-auto mb-4">
+                          <FileText className="w-12 h-12 text-slate-400" />
+                        </div>
+                        <h3 className="text-lg font-bold text-slate-700 dark:text-slate-300 mb-2">Nenhuma pesquisa encontrada</h3>
+                        <p className="text-slate-500">Tente ajustar seus filtros de busca</p>
                       </Card>
                     )}
                   </div>
@@ -834,96 +1031,270 @@ export default function Dashboard() {
               {activeTab === "analytics" && (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <Card className="p-5 bg-card">
+                    <Card className="p-5 bg-gradient-to-br from-green-50 to-green-100/50 dark:from-green-950/30 dark:to-green-900/20 border-green-200 dark:border-green-800 shadow-md hover:shadow-lg transition-all">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-xs text-muted-foreground uppercase tracking-wide">Taxa de Resolução</p>
+                          <p className="text-xs text-green-700 dark:text-green-400 uppercase tracking-wide font-medium">Taxa de Resolução</p>
                           <p className="text-3xl font-bold text-green-600">{getResolutionRate()}%</p>
+                          <div className="mt-2 h-1.5 bg-green-200 dark:bg-green-900 rounded-full overflow-hidden">
+                            <div 
+                              className="h-full bg-gradient-to-r from-green-500 to-green-400 rounded-full transition-all duration-1000"
+                              style={{ width: `${Math.min(parseFloat(getResolutionRate()), 100)}%` }}
+                            />
+                          </div>
                         </div>
-                        <Target className="h-8 w-8 text-green-600" />
+                        <div className="p-3 bg-green-500/20 rounded-xl">
+                          <Target className="h-7 w-7 text-green-600" />
+                        </div>
                       </div>
                     </Card>
 
-                    <Card className="p-5 bg-card">
+                    <Card className="p-5 bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-950/30 dark:to-blue-900/20 border-blue-200 dark:border-blue-800 shadow-md hover:shadow-lg transition-all">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-xs text-muted-foreground uppercase tracking-wide">Tempo Médio Resolução</p>
-                          <p className="text-3xl font-bold text-blue-600">{getAverageResolutionTime()}<span className="text-sm font-normal"> dias</span></p>
+                          <p className="text-xs text-blue-700 dark:text-blue-400 uppercase tracking-wide font-medium">Tempo Médio Resolução</p>
+                          <p className="text-3xl font-bold text-blue-600">{getAverageResolutionTime()}<span className="text-sm font-normal ml-1">dias</span></p>
                         </div>
-                        <Clock className="h-8 w-8 text-blue-600" />
+                        <div className="p-3 bg-blue-500/20 rounded-xl">
+                          <Clock className="h-7 w-7 text-blue-600" />
+                        </div>
                       </div>
                     </Card>
 
-                    <Card className="p-5 bg-card">
+                    <Card className="p-5 bg-gradient-to-br from-purple-50 to-purple-100/50 dark:from-purple-950/30 dark:to-purple-900/20 border-purple-200 dark:border-purple-800 shadow-md hover:shadow-lg transition-all">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-xs text-muted-foreground uppercase tracking-wide">Total Avaliações</p>
-                          <p className="text-3xl font-bold text-foreground">{allSurveyItems.length}</p>
+                          <p className="text-xs text-purple-700 dark:text-purple-400 uppercase tracking-wide font-medium">Total Avaliações</p>
+                          <p className="text-3xl font-bold text-purple-600">{allSurveyItems.length}</p>
                         </div>
-                        <BarChart3 className="h-8 w-8 text-muted-foreground" />
+                        <div className="p-3 bg-purple-500/20 rounded-xl">
+                          <BarChart3 className="h-7 w-7 text-purple-600" />
+                        </div>
                       </div>
                     </Card>
 
-                    <Card className="p-5 bg-card">
+                    <Card className="p-5 bg-gradient-to-br from-red-50 to-red-100/50 dark:from-red-950/30 dark:to-red-900/20 border-red-200 dark:border-red-800 shadow-md hover:shadow-lg transition-all">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-xs text-muted-foreground uppercase tracking-wide">Críticos Pendentes</p>
+                          <p className="text-xs text-red-700 dark:text-red-400 uppercase tracking-wide font-medium">Críticos Pendentes</p>
                           <p className="text-3xl font-bold text-primary">
                             {allSurveyItems.filter(i => {
                               if (!i.is_critical || i.resolved_at) return false;
                               const normalized = normalizeRating(i.rating);
-                              // Apenas notas 2.5 e 6 precisam de resolução
                               return normalized === 2.5 || normalized === 6;
                             }).length}
                           </p>
                         </div>
-                        <AlertCircle className="h-8 w-8 text-primary" />
+                        <div className="p-3 bg-red-500/20 rounded-xl">
+                          <AlertCircle className="h-7 w-7 text-primary" />
+                        </div>
                       </div>
                     </Card>
                   </div>
 
                   {departmentScores.length > 0 && (
                     <>
-                      <Card className="p-6">
-                        <h3 className="text-xl font-semibold mb-4 text-foreground">Desempenho por Departamento</h3>
-                        <ResponsiveContainer width="100%" height={350}>
-                          <BarChart data={departmentScores} layout="vertical">
-                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                            <XAxis type="number" domain={[0, 10]} stroke="#666" />
-                            <YAxis dataKey="departamento" type="category" width={100} stroke="#666" />
-                            <Tooltip 
-                              contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
-                              formatter={(value: number) => [value.toFixed(2), "Nota"]}
-                            />
-                            <Bar dataKey="nota" fill={COLORS.red} radius={[0, 4, 4, 0]} />
-                          </BarChart>
-                        </ResponsiveContainer>
-                      </Card>
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <Card className="p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg hover:shadow-xl transition-shadow rounded-2xl">
+                          <h3 className="text-xl font-bold mb-6 text-slate-900 dark:text-white flex items-center gap-3">
+                            <div className="p-2 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30">
+                              <BarChart3 className="h-5 w-5 text-white" />
+                            </div>
+                            Desempenho por Departamento
+                          </h3>
+                          <ResponsiveContainer width="100%" height={350}>
+                            <BarChart data={departmentScores} layout="vertical" margin={{ top: 5, right: 30, left: 10, bottom: 5 }}>
+                              <defs>
+                                <linearGradient id="barGradient0" x1="0" y1="0" x2="1" y2="0">
+                                  <stop offset="0%" stopColor="#6366f1" />
+                                  <stop offset="100%" stopColor="#8b5cf6" />
+                                </linearGradient>
+                                <linearGradient id="barGradient1" x1="0" y1="0" x2="1" y2="0">
+                                  <stop offset="0%" stopColor="#0ea5e9" />
+                                  <stop offset="100%" stopColor="#06b6d4" />
+                                </linearGradient>
+                                <linearGradient id="barGradient2" x1="0" y1="0" x2="1" y2="0">
+                                  <stop offset="0%" stopColor="#10b981" />
+                                  <stop offset="100%" stopColor="#34d399" />
+                                </linearGradient>
+                                <linearGradient id="barGradient3" x1="0" y1="0" x2="1" y2="0">
+                                  <stop offset="0%" stopColor="#f59e0b" />
+                                  <stop offset="100%" stopColor="#fbbf24" />
+                                </linearGradient>
+                                <linearGradient id="barGradient4" x1="0" y1="0" x2="1" y2="0">
+                                  <stop offset="0%" stopColor="#ef4444" />
+                                  <stop offset="100%" stopColor="#f87171" />
+                                </linearGradient>
+                                <linearGradient id="barGradient5" x1="0" y1="0" x2="1" y2="0">
+                                  <stop offset="0%" stopColor="#ec4899" />
+                                  <stop offset="100%" stopColor="#f472b6" />
+                                </linearGradient>
+                              </defs>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={true} vertical={false} />
+                              <XAxis 
+                                type="number" 
+                                domain={[0, 10]} 
+                                stroke="#888"
+                                tick={{ fill: '#64748b', fontSize: 12, fontWeight: 500 }}
+                                axisLine={{ stroke: '#e2e8f0' }}
+                              />
+                              <YAxis 
+                                dataKey="departamento" 
+                                type="category" 
+                                width={100} 
+                                stroke="#888"
+                                tick={{ fill: '#334155', fontSize: 12, fontWeight: 600 }}
+                                axisLine={{ stroke: '#e2e8f0' }}
+                              />
+                              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }} />
+                              <Bar 
+                                dataKey="nota" 
+                                radius={[0, 10, 10, 0]}
+                                animationDuration={1200}
+                                animationEasing="ease-out"
+                                name="Nota"
+                              >
+                                {departmentScores.map((_, index) => (
+                                  <Cell key={`cell-${index}`} fill={`url(#barGradient${index % 6})`} />
+                                ))}
+                              </Bar>
+                            </BarChart>
+                          </ResponsiveContainer>
+                          <div className="flex flex-wrap justify-center gap-3 mt-4">
+                            {departmentScores.map((dept, index) => {
+                              const colors = ['#8b5cf6', '#06b6d4', '#34d399', '#fbbf24', '#f87171', '#f472b6'];
+                              return (
+                                <div key={index} className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 dark:bg-slate-700/50 rounded-lg">
+                                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: colors[index % 6] }} />
+                                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{dept.departamento}</span>
+                                  <span className="text-xs font-bold text-slate-900 dark:text-white">{dept.nota.toFixed(1)}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </Card>
 
-                      <Card className="p-6">
-                        <h3 className="text-xl font-semibold mb-4 text-foreground">Distribuição de Notas</h3>
-                        <ResponsiveContainer width="100%" height={300}>
-                          <BarChart data={ratingDistribution}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                            <XAxis dataKey="name" stroke="#666" />
-                            <YAxis stroke="#666" />
-                            <Tooltip 
-                              contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
+                        <Card className="p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg hover:shadow-xl transition-shadow rounded-2xl">
+                          <h3 className="text-xl font-bold mb-6 text-slate-900 dark:text-white flex items-center gap-3">
+                            <div className="p-2 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 shadow-lg shadow-pink-500/30">
+                              <PieChartIcon className="h-5 w-5 text-white" />
+                            </div>
+                            Distribuição de Notas
+                          </h3>
+                          <ResponsiveContainer width="100%" height={300}>
+                            <PieChart>
+                              <defs>
+                                <filter id="ratingPieShadow" height="130%">
+                                  <feDropShadow dx="0" dy="4" stdDeviation="4" floodOpacity="0.25"/>
+                                </filter>
+                              </defs>
+                              <Pie
+                                data={ratingDistribution}
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={55}
+                                outerRadius={95}
+                                paddingAngle={3}
+                                dataKey="value"
+                                labelLine={false}
+                                label={renderCustomizedLabel}
+                                animationBegin={0}
+                                animationDuration={1200}
+                                animationEasing="ease-out"
+                                style={{ filter: 'url(#ratingPieShadow)' }}
+                              >
+                                {ratingDistribution.map((entry, index) => (
+                                  <Cell 
+                                    key={`cell-${index}`} 
+                                    fill={entry.color}
+                                    stroke="#fff"
+                                    strokeWidth={2}
+                                  />
+                                ))}
+                              </Pie>
+                              <Tooltip content={<CustomPieTooltip />} />
+                            </PieChart>
+                          </ResponsiveContainer>
+                          <div className="flex justify-center gap-3 flex-wrap mt-4">
+                            {ratingDistribution.map((entry, index) => (
+                              <div key={index} className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 dark:bg-slate-700/50 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                                <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
+                                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{entry.name.split(' ')[0]}</span>
+                                <span className="text-xs font-bold text-slate-900 dark:text-white">{entry.value}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </Card>
+                      </div>
+
+                      <Card className="p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
+                        <h3 className="text-xl font-bold mb-6 text-slate-900 dark:text-white flex items-center gap-3">
+                          <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/30">
+                            <Target className="h-5 w-5 text-white" />
+                          </div>
+                          Indicadores de Performance
+                        </h3>
+                        <ResponsiveContainer width="100%" height={280}>
+                          <RadialBarChart 
+                            cx="50%" 
+                            cy="50%" 
+                            innerRadius="30%" 
+                            outerRadius="90%" 
+                            data={[
+                              { name: 'Resolução', value: parseFloat(getResolutionRate()), fill: COLORS.green },
+                              { name: 'Satisfação', value: parseFloat(getOverallAverageScore()) * 10, fill: COLORS.blue },
+                              { name: 'Engajamento', value: Math.min((surveys.length / 10) * 100, 100), fill: COLORS.purple }
+                            ]}
+                            startAngle={180}
+                            endAngle={-180}
+                          >
+                            <RadialBar
+                              background={{ fill: '#f3f4f6' }}
+                              dataKey="value"
+                              cornerRadius={10}
+                              animationDuration={1500}
+                              animationEasing="ease-out"
                             />
-                            <Bar dataKey="value" name="Quantidade">
-                              {ratingDistribution.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.color} />
-                              ))}
-                            </Bar>
-                          </BarChart>
+                            <Tooltip 
+                              content={({ payload }) => {
+                                if (payload && payload.length) {
+                                  const value = payload[0].value;
+                                  const displayValue = typeof value === 'number' ? value.toFixed(1) : value;
+                                  return (
+                                    <div className="bg-white/95 backdrop-blur-sm border border-gray-200 rounded-xl shadow-xl p-3">
+                                      <p className="font-bold" style={{ color: payload[0].payload.fill }}>{payload[0].payload.name}</p>
+                                      <p className="text-2xl font-bold text-gray-900">{displayValue}%</p>
+                                    </div>
+                                  );
+                                }
+                                return null;
+                              }}
+                            />
+                          </RadialBarChart>
                         </ResponsiveContainer>
+                        <div className="flex justify-center gap-6 flex-wrap">
+                          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 dark:bg-green-950/30">
+                            <div className="w-4 h-4 rounded-full" style={{ backgroundColor: COLORS.green }} />
+                            <span className="text-sm font-medium text-green-700 dark:text-green-400">Taxa de Resolução: {getResolutionRate()}%</span>
+                          </div>
+                          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/30">
+                            <div className="w-4 h-4 rounded-full" style={{ backgroundColor: COLORS.blue }} />
+                            <span className="text-sm font-medium text-blue-700 dark:text-blue-400">Satisfação: {getOverallAverageScore()}/10</span>
+                          </div>
+                          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-50 dark:bg-purple-950/30">
+                            <div className="w-4 h-4 rounded-full" style={{ backgroundColor: COLORS.purple }} />
+                            <span className="text-sm font-medium text-purple-700 dark:text-purple-400">Pesquisas: {surveys.length}</span>
+                          </div>
+                        </div>
                       </Card>
                     </>
                   )}
 
                   {departmentScores.length === 0 && (
-                    <Card className="p-12 text-center">
-                      <BarChart3 className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+                    <Card className="p-12 text-center bg-gradient-to-br from-muted/30 to-muted/10">
+                      <div className="p-4 bg-muted rounded-full w-fit mx-auto mb-4">
+                        <BarChart3 className="w-12 h-12 text-muted-foreground" />
+                      </div>
                       <h3 className="text-xl font-semibold text-muted-foreground mb-2">Aguardando Dados</h3>
                       <p className="text-muted-foreground">As análises aparecerão assim que houver pesquisas respondidas</p>
                     </Card>
@@ -932,18 +1303,23 @@ export default function Dashboard() {
               )}
 
               {activeTab === "settings" && (
-                <div className="space-y-6">
-                  <Card className="p-6">
-                    <h3 className="text-xl font-semibold mb-6 flex items-center gap-2 text-foreground">
-                      <Download className="h-5 w-5" />
-                      Exportar Relatórios
-                    </h3>
+                <div className="space-y-8">
+                  <Card className="p-8 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl overflow-hidden">
+                    <div className="flex items-center gap-4 mb-8">
+                      <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg shadow-blue-500/30">
+                        <Download className="h-6 w-6 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Exportar Relatórios</h3>
+                        <p className="text-sm text-slate-500">Exporte dados em diferentes formatos</p>
+                      </div>
+                    </div>
                     
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <Label htmlFor="startDate" className="flex items-center gap-2 mb-2">
-                            <Calendar className="h-4 w-4" />
+                    <div className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                          <Label htmlFor="startDate" className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
+                            <Calendar className="h-4 w-4 text-blue-500" />
                             Data Inicial
                           </Label>
                           <Input
@@ -951,12 +1327,13 @@ export default function Dashboard() {
                             type="date"
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
+                            className="h-12 bg-slate-50 dark:bg-slate-900 border-0 rounded-xl"
                           />
                         </div>
                         
-                        <div>
-                          <Label htmlFor="endDate" className="flex items-center gap-2 mb-2">
-                            <Calendar className="h-4 w-4" />
+                        <div className="space-y-2">
+                          <Label htmlFor="endDate" className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
+                            <Calendar className="h-4 w-4 text-blue-500" />
                             Data Final
                           </Label>
                           <Input
@@ -964,117 +1341,141 @@ export default function Dashboard() {
                             type="date"
                             value={endDate}
                             onChange={(e) => setEndDate(e.target.value)}
+                            className="h-12 bg-slate-50 dark:bg-slate-900 border-0 rounded-xl"
                           />
                         </div>
                       </div>
 
-                      <div>
-                        <Label className="flex items-center gap-2 mb-2">Filtrar por tipo</Label>
-                        <div className="flex gap-2 flex-wrap">
-                          <Button
-                            variant={exportFilter === 'all' ? 'default' : 'outline'}
-                            size="sm"
+                      <div className="space-y-3">
+                        <Label className="text-slate-600 dark:text-slate-300 font-medium">Filtrar por tipo</Label>
+                        <div className="flex gap-3 flex-wrap">
+                          <button
                             onClick={() => setExportFilter('all')}
+                            className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 ${
+                              exportFilter === 'all' 
+                                ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/30' 
+                                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+                            }`}
                           >
                             Todos
-                          </Button>
-                          <Button
-                            variant={exportFilter === 'critical' ? 'default' : 'outline'}
-                            size="sm"
+                          </button>
+                          <button
                             onClick={() => setExportFilter('critical')}
-                            className={exportFilter === 'critical' ? 'bg-primary hover:bg-primary/90' : ''}
+                            className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 ${
+                              exportFilter === 'critical' 
+                                ? 'bg-gradient-to-r from-red-500 to-red-600 text-white shadow-lg shadow-red-500/30' 
+                                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+                            }`}
                           >
                             Apenas Críticos
-                          </Button>
-                          <Button
-                            variant={exportFilter === 'non-critical' ? 'default' : 'outline'}
-                            size="sm"
+                          </button>
+                          <button
                             onClick={() => setExportFilter('non-critical')}
-                            className={exportFilter === 'non-critical' ? 'bg-green-600 hover:bg-green-700' : ''}
+                            className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 ${
+                              exportFilter === 'non-critical' 
+                                ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/30' 
+                                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+                            }`}
                           >
                             Apenas Não Críticos
-                          </Button>
+                          </button>
                         </div>
                       </div>
 
-                      <div className="p-3 bg-muted rounded-lg">
-                        <p className="text-sm text-muted-foreground">
-                          {startDate && endDate 
+                      <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-xl">
+                        <p className="text-sm text-slate-600 dark:text-slate-400">
+                          📋 {startDate && endDate 
                             ? `Período: ${new Date(startDate).toLocaleDateString('pt-BR')} até ${new Date(endDate).toLocaleDateString('pt-BR')}`
                             : startDate
                             ? `A partir de ${new Date(startDate).toLocaleDateString('pt-BR')}`
                             : endDate
                             ? `Até ${new Date(endDate).toLocaleDateString('pt-BR')}`
                             : 'Todos os registros'}
-                          {' • '}
-                          Filtro: {exportFilter === 'all' ? 'Todos' : exportFilter === 'critical' ? 'Críticos' : 'Não Críticos'}
+                          <span className="mx-2">•</span>
+                          <span className="font-medium">Filtro: {exportFilter === 'all' ? 'Todos' : exportFilter === 'critical' ? 'Críticos' : 'Não Críticos'}</span>
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="flex items-center justify-between p-4 bg-green-50 rounded-lg border border-green-200">
-                          <div>
-                            <p className="font-semibold text-foreground flex items-center gap-2">
-                              <FileSpreadsheet className="h-5 w-5 text-green-600" />
-                              Excel
-                            </p>
-                            <p className="text-xs text-muted-foreground">Planilha detalhada</p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div className="group p-6 bg-gradient-to-br from-emerald-50 to-emerald-100/50 dark:from-emerald-950/30 dark:to-emerald-900/20 rounded-2xl border border-emerald-200 dark:border-emerald-800 hover:shadow-lg hover:shadow-emerald-500/10 transition-all">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                              <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-500/30 group-hover:scale-110 transition-transform">
+                                <FileSpreadsheet className="h-6 w-6 text-white" />
+                              </div>
+                              <div>
+                                <p className="font-bold text-emerald-900 dark:text-emerald-200">Excel</p>
+                                <p className="text-sm text-emerald-600 dark:text-emerald-400">Planilha detalhada</p>
+                              </div>
+                            </div>
+                            <Button 
+                              onClick={handleExportExcel}
+                              disabled={isExporting}
+                              className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg shadow-emerald-500/30 rounded-xl px-6"
+                            >
+                              <Download className="h-4 w-4 mr-2" />
+                              Exportar
+                            </Button>
                           </div>
-                          <Button 
-                            onClick={handleExportExcel}
-                            disabled={isExporting}
-                            className="bg-green-600 hover:bg-green-700"
-                          >
-                            <Download className="h-4 w-4 mr-2" />
-                            Exportar
-                          </Button>
                         </div>
 
-                        <div className="flex items-center justify-between p-4 bg-red-50 rounded-lg border border-red-200">
-                          <div>
-                            <p className="font-semibold text-foreground flex items-center gap-2">
-                              <FileDown className="h-5 w-5 text-primary" />
-                              PDF
-                            </p>
-                            <p className="text-xs text-muted-foreground">Relatório profissional</p>
+                        <div className="group p-6 bg-gradient-to-br from-red-50 to-red-100/50 dark:from-red-950/30 dark:to-red-900/20 rounded-2xl border border-red-200 dark:border-red-800 hover:shadow-lg hover:shadow-red-500/10 transition-all">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                              <div className="p-3 rounded-xl bg-gradient-to-br from-red-500 to-red-600 shadow-lg shadow-red-500/30 group-hover:scale-110 transition-transform">
+                                <FileDown className="h-6 w-6 text-white" />
+                              </div>
+                              <div>
+                                <p className="font-bold text-red-900 dark:text-red-200">PDF</p>
+                                <p className="text-sm text-red-600 dark:text-red-400">Relatório profissional</p>
+                              </div>
+                            </div>
+                            <Button 
+                              onClick={handleExportPDF}
+                              disabled={isExporting}
+                              className="bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white shadow-lg shadow-red-500/30 rounded-xl px-6"
+                            >
+                              <Download className="h-4 w-4 mr-2" />
+                              Exportar
+                            </Button>
                           </div>
-                          <Button 
-                            onClick={handleExportPDF}
-                            disabled={isExporting}
-                            className="bg-primary hover:bg-primary/90"
-                          >
-                            <Download className="h-4 w-4 mr-2" />
-                            Exportar
-                          </Button>
                         </div>
                       </div>
                     </div>
                   </Card>
 
-                  <Card className="p-6">
-                    <h3 className="text-xl font-semibold mb-4 text-foreground">Estatísticas do Sistema</h3>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <div className="text-center p-4 bg-muted rounded-lg">
-                        <p className="text-2xl font-bold text-foreground">{surveys.length}</p>
-                        <p className="text-sm text-muted-foreground">Total Pesquisas</p>
+                  <Card className="p-8 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
+                    <div className="flex items-center gap-4 mb-8">
+                      <div className="p-3 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30">
+                        <BarChart3 className="h-6 w-6 text-white" />
                       </div>
-                      <div className="text-center p-4 bg-muted rounded-lg">
-                        <p className="text-2xl font-bold text-foreground">{getTotalClients()}</p>
-                        <p className="text-sm text-muted-foreground">Clientes Únicos</p>
+                      <div>
+                        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Estatísticas do Sistema</h3>
+                        <p className="text-sm text-slate-500">Visão geral dos dados</p>
                       </div>
-                      <div className="text-center p-4 bg-muted rounded-lg">
-                        <p className="text-2xl font-bold text-foreground">{allSurveyItems.filter(i => i.resolved_at).length}</p>
-                        <p className="text-sm text-muted-foreground">Itens Resolvidos</p>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
+                      <div className="text-center p-6 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 rounded-2xl">
+                        <p className="text-4xl font-bold bg-gradient-to-br from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">{surveys.length}</p>
+                        <p className="text-sm text-slate-500 font-medium mt-1">Total Pesquisas</p>
                       </div>
-                      <div className="text-center p-4 bg-muted rounded-lg">
-                        <p className="text-2xl font-bold text-primary">
+                      <div className="text-center p-6 bg-gradient-to-br from-violet-50 to-violet-100 dark:from-violet-950/50 dark:to-violet-900/30 rounded-2xl">
+                        <p className="text-4xl font-bold text-violet-600 dark:text-violet-400">{getTotalClients()}</p>
+                        <p className="text-sm text-violet-600/70 dark:text-violet-400/70 font-medium mt-1">Clientes Únicos</p>
+                      </div>
+                      <div className="text-center p-6 bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/30 rounded-2xl">
+                        <p className="text-4xl font-bold text-emerald-600 dark:text-emerald-400">{allSurveyItems.filter(i => i.resolved_at).length}</p>
+                        <p className="text-sm text-emerald-600/70 dark:text-emerald-400/70 font-medium mt-1">Itens Resolvidos</p>
+                      </div>
+                      <div className="text-center p-6 bg-gradient-to-br from-red-50 to-red-100 dark:from-red-950/50 dark:to-red-900/30 rounded-2xl">
+                        <p className="text-4xl font-bold text-red-600 dark:text-red-400">
                           {allSurveyItems.filter(i => {
                             if (!i.is_critical || i.resolved_at) return false;
                             const normalized = normalizeRating(i.rating);
                             return normalized === 2.5 || normalized === 6;
                           }).length}
                         </p>
-                        <p className="text-sm text-muted-foreground">Críticos Pendentes</p>
+                        <p className="text-sm text-red-600/70 dark:text-red-400/70 font-medium mt-1">Críticos Pendentes</p>
                       </div>
                     </div>
                   </Card>
@@ -1086,104 +1487,121 @@ export default function Dashboard() {
       </main>
 
       <Dialog open={!!selectedSurvey} onOpenChange={() => setSelectedSurvey(null)}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-foreground">Pesquisa - {selectedSurvey?.client_name}</DialogTitle>
+        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-2xl">
+          <DialogHeader className="pb-4 border-b border-slate-100 dark:border-slate-800">
+            <DialogTitle className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600">
+                <User className="h-5 w-5 text-white" />
+              </div>
+              {selectedSurvey?.client_name}
+            </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4 text-sm bg-muted p-4 rounded-lg">
-              <div>
-                <p className="text-muted-foreground">Empresa</p>
-                <p className="font-semibold text-foreground">{selectedSurvey?.company}</p>
+          <div className="space-y-6 pt-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl">
+                <p className="text-xs text-slate-500 uppercase tracking-wider font-medium mb-1">Empresa</p>
+                <p className="font-bold text-slate-900 dark:text-white">{selectedSurvey?.company}</p>
               </div>
-              <div>
-                <p className="text-muted-foreground">E-mail</p>
-                <p className="font-semibold text-foreground">{selectedSurvey?.client_email}</p>
+              <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl">
+                <p className="text-xs text-slate-500 uppercase tracking-wider font-medium mb-1">E-mail</p>
+                <p className="font-bold text-slate-900 dark:text-white text-sm">{selectedSurvey?.client_email}</p>
               </div>
-              <div>
-                <p className="text-muted-foreground">Nota Geral</p>
-                <p className="font-semibold text-foreground">{selectedSurvey?.overall_score?.toFixed(2)}/10</p>
+              <div className="p-4 bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/50 dark:to-blue-900/30 rounded-xl">
+                <p className="text-xs text-blue-600 dark:text-blue-400 uppercase tracking-wider font-medium mb-1">Nota Geral</p>
+                <p className="font-bold text-2xl text-blue-600 dark:text-blue-400">{selectedSurvey?.overall_score?.toFixed(1)}<span className="text-sm font-normal">/10</span></p>
               </div>
-              <div>
-                <p className="text-muted-foreground">Data</p>
-                <p className="font-semibold text-foreground">
+              <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl">
+                <p className="text-xs text-slate-500 uppercase tracking-wider font-medium mb-1">Data</p>
+                <p className="font-bold text-slate-900 dark:text-white">
                   {selectedSurvey && new Date(selectedSurvey.created_at).toLocaleDateString('pt-BR')}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-muted-foreground" />
+            <div className="flex items-center gap-3 flex-wrap">
               <Select value={itemFilter} onValueChange={setItemFilter}>
-                <SelectTrigger className="w-48">
+                <SelectTrigger className="w-52 h-11 bg-slate-50 dark:bg-slate-800 border-0 rounded-xl">
+                  <Filter className="h-4 w-4 mr-2 text-slate-400" />
                   <SelectValue placeholder="Filtrar itens" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="rounded-xl border-0 shadow-xl">
                   <SelectItem value="all">Todos os itens</SelectItem>
                   <SelectItem value="critical">Críticos pendentes</SelectItem>
                   <SelectItem value="pending">Pendentes</SelectItem>
                   <SelectItem value="resolved">Resolvidos</SelectItem>
                 </SelectContent>
               </Select>
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-slate-500 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
                 {filteredSurveyItems.length} de {surveyItems.length} itens
               </span>
             </div>
 
             {selectedSurvey?.general_feedback && (
-              <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
-                <p className="font-semibold text-blue-800 mb-1">💬 Feedback Geral:</p>
-                <p className="text-gray-700 italic">"{selectedSurvey.general_feedback}"</p>
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-l-4 border-blue-500 p-5 rounded-xl">
+                <p className="font-bold text-blue-800 dark:text-blue-300 mb-2 flex items-center gap-2">
+                  <span className="text-lg">💬</span> Feedback Geral
+                </p>
+                <p className="text-slate-700 dark:text-slate-300 italic">"{selectedSurvey.general_feedback}"</p>
               </div>
             )}
 
             <div className="space-y-3">
               {filteredSurveyItems.length > 0 ? (
                 filteredSurveyItems.map((item) => (
-                  <Card key={item.id} className="p-4 bg-card">
-                    <div className="flex justify-between items-start mb-2">
-                      <h4 className="font-semibold text-sm flex-1 text-foreground">{item.question_text}</h4>
+                  <Card key={item.id} className="p-5 bg-slate-50 dark:bg-slate-800/50 border-0 rounded-xl hover:shadow-md transition-shadow">
+                    <div className="flex justify-between items-start mb-3">
+                      <h4 className="font-semibold text-slate-900 dark:text-white flex-1">{item.question_text}</h4>
                       <div className="flex gap-2 ml-4">
-                        <Badge variant={item.is_critical ? "destructive" : "secondary"}>
+                        <span className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                          item.is_critical 
+                            ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' 
+                            : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                        }`}>
                           {getRatingLabel(item.rating)} ({normalizeRating(item.rating)})
-                        </Badge>
-                        {item.is_critical && <Badge className="bg-primary text-primary-foreground">⚠ Crítico</Badge>}
+                        </span>
+                        {item.is_critical && (
+                          <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg">
+                            ⚠ Crítico
+                          </span>
+                        )}
                       </div>
                     </div>
 
                     {item.comment && (
-                      <p className="text-sm text-muted-foreground mb-2 italic bg-muted p-2 rounded">
+                      <div className="text-sm text-slate-600 dark:text-slate-400 mb-3 italic bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
                         💬 "{item.comment}"
-                      </p>
+                      </div>
                     )}
 
-                    <div className="flex justify-between items-center text-xs mt-3">
+                    <div className="flex justify-between items-center mt-4">
                       {item.resolution_deadline && (
-                        <span className={getDeadlineColor(item.resolution_deadline)}>
+                        <span className={`text-sm font-medium ${getDeadlineColor(item.resolution_deadline)}`}>
                           ⏰ Prazo: {new Date(item.resolution_deadline).toLocaleDateString('pt-BR')}
                         </span>
                       )}
                       {(() => {
                         const normalized = normalizeRating(item.rating);
-                        // Notas 8 e 10 são automaticamente resolvidas
                         if (normalized >= 8) {
                           return (
-                            <Badge variant="outline" className="text-green-600 border-green-600">
-                              ✓ Automaticamente Resolvido (Nota Alta)
-                            </Badge>
+                            <span className="px-4 py-2 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-sm font-medium">
+                              ✓ Auto Resolvido (Nota Alta)
+                            </span>
                           );
                         }
-                        // Notas 2.5 e 6 precisam de resolução manual
                         if (item.resolved_at) {
                           return (
-                            <Badge variant="outline" className="text-green-600 border-green-600">
+                            <span className="px-4 py-2 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-sm font-medium">
                               ✓ Resolvido em {new Date(item.resolved_at).toLocaleDateString('pt-BR')}
-                            </Badge>
+                            </span>
                           );
                         }
                         return (
-                          <Button size="sm" onClick={() => { setSelectedItem(item); setResolutionNotes(""); }}>
+                          <Button 
+                            size="sm" 
+                            onClick={() => { setSelectedItem(item); setResolutionNotes(""); }}
+                            className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white rounded-xl px-5 shadow-lg shadow-blue-500/30"
+                          >
                             Resolver Agora
                           </Button>
                         );
@@ -1191,16 +1609,19 @@ export default function Dashboard() {
                     </div>
 
                     {item.resolution_notes && (
-                      <div className="mt-3 p-3 bg-green-50 border-l-4 border-green-500 rounded text-sm">
-                        <p className="font-semibold text-green-800">✓ Resolução:</p>
-                        <p className="text-green-700 mt-1">{item.resolution_notes}</p>
+                      <div className="mt-4 p-4 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30 border-l-4 border-emerald-500 rounded-xl">
+                        <p className="font-bold text-emerald-800 dark:text-emerald-300 mb-1">✓ Resolução:</p>
+                        <p className="text-emerald-700 dark:text-emerald-400">{item.resolution_notes}</p>
                       </div>
                     )}
                   </Card>
                 ))
               ) : (
-                <Card className="p-8 text-center">
-                  <p className="text-muted-foreground">Nenhum item encontrado com esse filtro.</p>
+                <Card className="p-12 text-center bg-slate-50 dark:bg-slate-800/50 border-0 rounded-xl">
+                  <div className="p-4 bg-slate-100 dark:bg-slate-700 rounded-full w-fit mx-auto mb-4">
+                    <FileText className="w-10 h-10 text-slate-400" />
+                  </div>
+                  <p className="text-slate-500 font-medium">Nenhum item encontrado com esse filtro.</p>
                 </Card>
               )}
             </div>
@@ -1209,43 +1630,53 @@ export default function Dashboard() {
       </Dialog>
 
       <Dialog open={!!selectedItem} onOpenChange={() => setSelectedItem(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-foreground">🔧 Resolver Item</DialogTitle>
+        <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-2xl">
+          <DialogHeader className="pb-4 border-b border-slate-100 dark:border-slate-800">
+            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600">
+                <Settings className="h-5 w-5 text-white" />
+              </div>
+              Resolver Item
+            </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded">
-              <Label className="font-semibold text-yellow-800">📋 Questão</Label>
-              <p className="text-sm mt-1">{selectedItem?.question_text}</p>
-              <div className="flex gap-2 mt-2">
-                <Badge className="bg-primary text-primary-foreground">
+          <div className="space-y-5 pt-4">
+            <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 border-l-4 border-amber-500 p-5 rounded-xl">
+              <p className="font-bold text-amber-800 dark:text-amber-300 mb-2">📋 Questão</p>
+              <p className="text-slate-700 dark:text-slate-300">{selectedItem?.question_text}</p>
+              <div className="flex gap-2 mt-3">
+                <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg">
                   Nota: {selectedItem && getRatingLabel(selectedItem.rating)} ({selectedItem && normalizeRating(selectedItem.rating)})
-                </Badge>
-                {selectedItem?.is_critical && <Badge className="bg-primary text-primary-foreground">⚠ Crítico</Badge>}
+                </span>
+                {selectedItem?.is_critical && (
+                  <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg">
+                    ⚠ Crítico
+                  </span>
+                )}
               </div>
             </div>
 
             {selectedItem?.comment && (
-              <div className="bg-muted p-4 rounded border-l-4 border-muted-foreground">
-                <Label className="font-semibold text-foreground">💬 Comentário do Cliente</Label>
-                <p className="text-sm mt-1 italic text-muted-foreground">"{selectedItem.comment}"</p>
+              <div className="bg-slate-50 dark:bg-slate-800 p-5 rounded-xl border-l-4 border-slate-400">
+                <p className="font-bold text-slate-700 dark:text-slate-300 mb-2">💬 Comentário do Cliente</p>
+                <p className="text-slate-600 dark:text-slate-400 italic">"{selectedItem.comment}"</p>
               </div>
             )}
 
             {selectedItem?.resolution_deadline && (
-              <div className="bg-red-50 p-3 rounded text-sm">
-                <p className="font-semibold text-red-800">
-                  ⏰ Prazo: {new Date(selectedItem.resolution_deadline).toLocaleDateString('pt-BR')}
+              <div className="bg-gradient-to-r from-red-50 to-rose-50 dark:from-red-950/30 dark:to-rose-950/30 p-4 rounded-xl">
+                <p className="font-bold text-red-700 dark:text-red-400 flex items-center gap-2">
+                  <Clock className="h-4 w-4" />
+                  Prazo: {new Date(selectedItem.resolution_deadline).toLocaleDateString('pt-BR')}
                 </p>
               </div>
             )}
 
-            <div>
-              <Label htmlFor="notes" className="text-base font-semibold text-foreground">
+            <div className="space-y-3">
+              <Label htmlFor="notes" className="text-base font-bold text-slate-900 dark:text-white">
                 📝 Notas de Resolução *
               </Label>
-              <p className="text-xs text-muted-foreground mb-2">
+              <p className="text-sm text-slate-500">
                 Descreva como o problema foi resolvido. O cliente receberá um email com esta resolução.
               </p>
               <Textarea
@@ -1253,14 +1684,14 @@ export default function Dashboard() {
                 value={resolutionNotes}
                 onChange={(e) => setResolutionNotes(e.target.value)}
                 placeholder="Ex: Entramos em contato com o cliente, identificamos o problema e implementamos melhorias..."
-                rows={6}
-                className="resize-none"
+                rows={5}
+                className="resize-none bg-slate-50 dark:bg-slate-800 border-0 rounded-xl text-base"
               />
             </div>
 
             <Button 
               onClick={handleResolveItem} 
-              className="w-full"
+              className="w-full h-12 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-500/30"
               disabled={!resolutionNotes.trim()}
             >
               ✓ Confirmar Resolução e Notificar Cliente
@@ -1270,22 +1701,29 @@ export default function Dashboard() {
       </Dialog>
 
       <Dialog open={!!surveyToDelete} onOpenChange={() => setSurveyToDelete(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="text-foreground">Excluir Pesquisa</DialogTitle>
-            <DialogDescription>
-              Tem certeza que deseja excluir a pesquisa de <strong>{surveyToDelete?.client_name}</strong>? 
+        <DialogContent className="bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-2xl">
+          <DialogHeader className="text-center pb-4">
+            <div className="mx-auto p-4 rounded-full bg-red-100 dark:bg-red-900/30 w-fit mb-4">
+              <Trash2 className="h-8 w-8 text-red-600 dark:text-red-400" />
+            </div>
+            <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white">Excluir Pesquisa</DialogTitle>
+            <DialogDescription className="text-slate-500 mt-2">
+              Tem certeza que deseja excluir a pesquisa de <strong className="text-slate-900 dark:text-white">{surveyToDelete?.client_name}</strong>? 
               Esta ação não pode ser desfeita.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSurveyToDelete(null)}>
+          <DialogFooter className="flex gap-3 sm:gap-3 pt-4">
+            <Button 
+              variant="outline" 
+              onClick={() => setSurveyToDelete(null)}
+              className="flex-1 h-11 rounded-xl border-slate-200 dark:border-slate-700"
+            >
               Cancelar
             </Button>
             <Button 
-              variant="destructive" 
               onClick={handleDeleteSurvey}
               disabled={isDeleting}
+              className="flex-1 h-11 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-xl font-bold shadow-lg shadow-red-500/30"
             >
               {isDeleting ? "Excluindo..." : "Excluir"}
             </Button>
