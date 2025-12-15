@@ -393,20 +393,32 @@ export default function Dashboard() {
     });
   };
 
-  const getCriticalSurveys = () => surveys.filter(survey => {
+  const getSurveyRealStatus = (survey: SurveyResponse) => {
     const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-    return surveyItemsList.some(item => {
+    const itemsNeedingResolution = surveyItemsList.filter(item => {
+      const normalized = normalizeRating(item.rating);
+      return normalized === 2.5 || normalized === 6;
+    });
+    
+    const hasCriticalUnresolved = surveyItemsList.some(item => {
       const normalized = normalizeRating(item.rating);
       return normalized === 2.5 && !item.resolved_at;
     });
+    
+    const hasUnresolvedItems = itemsNeedingResolution.some(item => !item.resolved_at);
+    
+    if (hasCriticalUnresolved) return "critical";
+    if (hasUnresolvedItems) return "pending";
+    return "resolved";
+  };
+
+  const getCriticalSurveys = () => surveys.filter(survey => {
+    return getSurveyRealStatus(survey) === "critical";
   });
   
   const getPendingSurveys = () => surveys.filter(survey => {
-    const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-    return surveyItemsList.some(item => {
-      const normalized = normalizeRating(item.rating);
-      return (normalized === 2.5 || normalized === 6) && !item.resolved_at;
-    });
+    const status = getSurveyRealStatus(survey);
+    return status === "critical" || status === "pending";
   });
   
   const getTotalClients = () => {
@@ -415,15 +427,7 @@ export default function Dashboard() {
   };
 
   const getResolvedSurveys = () => {
-    return surveys.filter(survey => {
-      const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-      const itemsNeedingResolution = surveyItemsList.filter(item => {
-        const normalized = normalizeRating(item.rating);
-        return normalized === 2.5 || normalized === 6;
-      });
-      // Considera resolvido se não tem itens que precisam de resolução OU se todos estão resolvidos
-      return itemsNeedingResolution.length === 0 || itemsNeedingResolution.every(item => item.resolved_at !== null);
-    });
+    return surveys.filter(survey => getSurveyRealStatus(survey) === "resolved");
   };
 
   const getSatisfactionTrend = () => {
@@ -946,14 +950,16 @@ export default function Dashboard() {
 
                   <div className="space-y-4">
                     {filteredSurveys.length > 0 ? (
-                      filteredSurveys.map((survey) => (
+                      filteredSurveys.map((survey) => {
+                        const realStatus = getSurveyRealStatus(survey);
+                        return (
                         <Card key={survey.id} className="group p-0 bg-white dark:bg-slate-800/50 border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-2xl overflow-hidden">
                           <div className="flex">
                             <div 
                               className={`w-1.5 ${
-                                survey.has_critical_issues 
+                                realStatus === 'critical'
                                   ? 'bg-gradient-to-b from-red-500 to-red-600' 
-                                  : survey.status === 'resolved'
+                                  : realStatus === 'resolved'
                                   ? 'bg-gradient-to-b from-emerald-500 to-emerald-600'
                                   : 'bg-gradient-to-b from-amber-500 to-amber-600'
                               }`}
@@ -963,21 +969,21 @@ export default function Dashboard() {
                                 <div className="space-y-3 flex-1 cursor-pointer" onClick={() => handleViewSurvey(survey)}>
                                   <div className="flex items-center gap-3 flex-wrap">
                                     <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors">{survey.client_name}</h3>
-                                    {survey.has_critical_issues && (
+                                    {realStatus === 'critical' && (
                                       <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-full shadow-sm">
                                         ⚠ Crítico
                                       </span>
                                     )}
                                     <span
                                       className={`px-3 py-1 text-xs font-semibold rounded-full ${
-                                        survey.status === "resolved"
+                                        realStatus === "resolved"
                                           ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-                                          : survey.status === "in_progress"
-                                          ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                                          : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                                          : realStatus === "critical"
+                                          ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                                          : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
                                       }`}
                                     >
-                                      {survey.status === "resolved" ? "✓ Resolvido" : survey.status === "in_progress" ? "Em Progresso" : "Pendente"}
+                                      {realStatus === "resolved" ? "✓ Resolvido" : realStatus === "critical" ? "⚠ Pendente (Crítico)" : "⏳ Pendente"}
                                     </span>
                                   </div>
 
@@ -1036,7 +1042,7 @@ export default function Dashboard() {
                             </div>
                           </div>
                         </Card>
-                      ))
+                      )})
                     ) : (
                       <Card className="p-16 text-center bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
                         <div className="p-4 bg-slate-100 dark:bg-slate-700 rounded-full w-fit mx-auto mb-4">
