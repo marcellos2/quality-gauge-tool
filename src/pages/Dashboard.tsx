@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import {
   LogOut, AlertCircle, Clock, CheckCircle2, BarChart3, Home, FileText, 
   Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User, 
   FileSpreadsheet, FileDown, Search, Filter, Trash2, Users, Target,
-  PieChart as PieChartIcon, Activity
+  PieChart as PieChartIcon, Activity, Bell, AlertTriangle, Eye, Volume2, VolumeX
 } from "lucide-react";
 import { 
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, 
@@ -47,6 +47,14 @@ interface SurveyItem {
   resolved_at: string | null;
   resolution_notes: string | null;
   created_at: string;
+}
+
+interface CriticalNotification {
+  id: string;
+  survey: SurveyResponse;
+  criticalItems: SurveyItem[];
+  timestamp: Date;
+  seen: boolean;
 }
 
 // Cores Tecnoiso
@@ -179,6 +187,60 @@ export default function Dashboard() {
   
   const [surveyToDelete, setSurveyToDelete] = useState<SurveyResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  
+  const [criticalNotifications, setCriticalNotifications] = useState<CriticalNotification[]>([]);
+  const [showNotificationPanel, setShowNotificationPanel] = useState(false);
+  const [activeNotification, setActiveNotification] = useState<CriticalNotification | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [seenSurveyIds, setSeenSurveyIds] = useState<Set<string>>(new Set());
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const prevSurveysRef = useRef<SurveyResponse[]>([]);
+
+  const playAlertSound = useCallback(() => {
+    if (soundEnabled && audioRef.current) {
+      audioRef.current.currentTime = 0;
+      audioRef.current.play().catch(() => {});
+    }
+  }, [soundEnabled]);
+
+  const checkForNewCriticalSurveys = useCallback((newSurveys: SurveyResponse[], items: SurveyItem[]) => {
+    const prevIds = new Set(prevSurveysRef.current.map(s => s.id));
+    
+    newSurveys.forEach(survey => {
+      if (!prevIds.has(survey.id) && !seenSurveyIds.has(survey.id)) {
+        const surveyItems = items.filter(item => item.survey_response_id === survey.id);
+        const criticalItems = surveyItems.filter(item => {
+          const normalized = normalizeRating(item.rating);
+          return normalized === 2.5;
+        });
+        
+        if (criticalItems.length > 0) {
+          const notification: CriticalNotification = {
+            id: `notif-${survey.id}-${Date.now()}`,
+            survey,
+            criticalItems,
+            timestamp: new Date(),
+            seen: false
+          };
+          
+          setCriticalNotifications(prev => [notification, ...prev]);
+          setActiveNotification(notification);
+          playAlertSound();
+          
+          toast.error(
+            `🚨 ALERTA CRÍTICO: Nova pesquisa de ${survey.client_name} com ${criticalItems.length} item(s) crítico(s)!`,
+            { duration: 10000 }
+          );
+        }
+      }
+    });
+    
+    prevSurveysRef.current = newSurveys;
+  }, [seenSurveyIds, playAlertSound]);
+
+  useEffect(() => {
+    audioRef.current = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2teleS0DMpPd8teleS0DMpPd8t+DRwU4n+z/6JhOBjKV5vzsmFIIM5vo/eiUTQQ0mun954tFBTmd7v7llU0HOJ3t/eiLPwQ8oe7+5IY6Bj+l9P/jiTgEQKXz/+CENgRAp/X/3X8yBEKq+P/ZeiwFRK79/9RxJgZHtAIA0GkfBky8BwDKXxYGUMQPAMNTCwZUzRkAukcABlncJgCuNvMFX+s3AKAi4QVk+0oAkArLBWoKYACA8rAFcBt5AG7WkgV2LJUAWbRwBX8/tQBDjkkFiVTdACxfGwWVbAsBEmLlBI6EOwHzXKcEkJ9yAc9MYQSW0rYBpDQPBKERAQLyMcADqD8dAqYmbQPGYjcCYicgA+t9SAIA');
+  }, []);
 
   useEffect(() => {
     checkAuth();
@@ -187,6 +249,10 @@ export default function Dashboard() {
     
     const channel = supabase
       .channel('survey-changes')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'survey_responses' }, (payload) => {
+        fetchSurveys();
+        fetchAllSurveyItems();
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'survey_responses' }, () => {
         fetchSurveys();
         fetchAllSurveyItems();
@@ -198,6 +264,12 @@ export default function Dashboard() {
 
     return () => { supabase.removeChannel(channel); };
   }, []);
+
+  useEffect(() => {
+    if (surveys.length > 0 && allSurveyItems.length > 0) {
+      checkForNewCriticalSurveys(surveys, allSurveyItems);
+    }
+  }, [surveys, allSurveyItems, checkForNewCriticalSurveys]);
 
   const checkAuth = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -351,6 +423,35 @@ export default function Dashboard() {
     await supabase.auth.signOut();
     navigate("/auth");
   };
+
+  const dismissNotification = (notificationId: string) => {
+    setCriticalNotifications(prev => 
+      prev.map(n => n.id === notificationId ? { ...n, seen: true } : n)
+    );
+    if (activeNotification?.id === notificationId) {
+      setActiveNotification(null);
+    }
+  };
+
+  const markNotificationAsSeen = (notification: CriticalNotification) => {
+    setSeenSurveyIds(prev => new Set([...prev, notification.survey.id]));
+    dismissNotification(notification.id);
+  };
+
+  const viewNotificationSurvey = (notification: CriticalNotification) => {
+    markNotificationAsSeen(notification);
+    handleViewSurvey(notification.survey);
+    setActiveNotification(null);
+  };
+
+  const clearAllNotifications = () => {
+    const surveyIds = criticalNotifications.map(n => n.survey.id);
+    setSeenSurveyIds(prev => new Set([...prev, ...surveyIds]));
+    setCriticalNotifications([]);
+    setActiveNotification(null);
+  };
+
+  const unseenNotificationsCount = criticalNotifications.filter(n => !n.seen).length;
 
   const getFilteredSurveys = () => {
     return surveys.filter(survey => {
