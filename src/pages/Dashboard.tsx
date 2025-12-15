@@ -526,17 +526,17 @@ export default function Dashboard() {
   };
 
   const getResolutionRate = () => {
-    // Conta apenas itens críticos com notas 2.5 e 6 que precisam de resolução manual
-    const criticalItemsNeedingResolution = allSurveyItems.filter(i => {
-      if (!i.is_critical) return false;
+    // Conta itens que precisam de resolução manual (notas 2.5 e 6 que têm prazo de resolução)
+    const itemsNeedingResolution = allSurveyItems.filter(i => {
       const normalized = normalizeRating(i.rating);
+      // Notas 2.5 (Ruim) e 6 (Regular) precisam de resolução manual
       return normalized === 2.5 || normalized === 6;
     });
     
-    if (criticalItemsNeedingResolution.length === 0) return "100.0";
+    if (itemsNeedingResolution.length === 0) return "100.0";
     
-    const resolvedCriticalItems = criticalItemsNeedingResolution.filter(i => i.resolved_at).length;
-    return ((resolvedCriticalItems / criticalItemsNeedingResolution.length) * 100).toFixed(1);
+    const resolvedItems = itemsNeedingResolution.filter(i => i.resolved_at).length;
+    return ((resolvedItems / itemsNeedingResolution.length) * 100).toFixed(1);
   };
 
   const handleExportExcel = () => {
