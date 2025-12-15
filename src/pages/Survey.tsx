@@ -367,7 +367,7 @@ export default function Survey() {
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
         <div
           ref={cardRef}
-          className="w-full max-w-2xl bg-white/5 backdrop-blur-md rounded-2xl shadow-xl p-4 sm:p-8 border border-white/10"
+          className="w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl p-4 sm:p-8 border border-gray-200"
         >
           {step === 0 ? (
             <>
@@ -375,19 +375,19 @@ export default function Survey() {
                 <img 
                   src={tecnoIsoLogo} 
                   alt="Tecnoiso Logo" 
-                  className="h-10 sm:h-10 mb-4"
+                  className="h-10 sm:h-20 mb-4"
                 />
-                <h1 className="text-2xl sm:text-3xl font-bold text-white text-center">
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 text-center">
                   Pesquisa de Satisfação
                 </h1>
               </div>
-              <p className="text-white/80 mb-8 text-center text-sm sm:text-base">
+              <p className="text-gray-700 mb-8 text-center text-sm sm:text-base">
                 Por favor, preencha seus dados para começar
               </p>
 
               <form onSubmit={handleClientInfoSubmit} className="space-y-6">
                 <div>
-                  <Label htmlFor="name" className="text-white font-medium">Nome</Label>
+                  <Label htmlFor="name" className="text-gray-900 font-medium">Nome</Label>
                   <Input
                     id="name"
                     value={clientInfo.name}
@@ -400,7 +400,7 @@ export default function Survey() {
                 </div>
 
                 <div>
-                  <Label htmlFor="email" className="text-white font-medium">E-mail</Label>
+                  <Label htmlFor="email" className="text-gray-900 font-medium">E-mail</Label>
                   <Input
                     id="email"
                     type="email"
@@ -414,7 +414,7 @@ export default function Survey() {
                 </div>
 
                 <div>
-                  <Label htmlFor="company" className="text-white font-medium">Empresa</Label>
+                  <Label htmlFor="company" className="text-gray-900 font-medium">Empresa</Label>
                   <Input
                     id="company"
                     value={clientInfo.company}
@@ -438,7 +438,7 @@ export default function Survey() {
                   variant="ghost"
                   size="icon"
                   onClick={() => questionStep === 0 ? setStep(0) : handlePrevQuestion()}
-                  className="hover:bg-white/10 text-white"
+                  className="hover:bg-gray-100 text-gray-900"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
@@ -446,9 +446,9 @@ export default function Survey() {
                   <img 
                     src={tecnoIsoLogo} 
                     alt="Tecnoiso Logo" 
-                    className="h-8 sm:h-10 mb-2"
+                    className="h-8 sm:h-20 mb-2"
                   />
-                  <h2 className="text-lg sm:text-xl font-bold text-white">
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900">
                     Pergunta {questionStep + 1} de {surveyQuestions.length}
                   </h2>
                 </div>
@@ -456,9 +456,9 @@ export default function Survey() {
               </div>
 
               <div className="space-y-6 mb-8">
-                <div className="p-4 sm:p-6 rounded-xl bg-white/10 border border-white/10 space-y-4">
+                <div className="p-4 sm:p-6 rounded-xl bg-gray-50 border border-gray-200 space-y-4">
                   <div>
-                    <h3 className="font-semibold text-white mb-2 text-base sm:text-lg">
+                    <h3 className="font-semibold text-gray-900 mb-2 text-base sm:text-lg">
                       {currentQuestion.text}
                     </h3>
                   </div>
@@ -508,8 +508,8 @@ export default function Survey() {
                                 className="w-full h-full object-cover pointer-events-none transition-all duration-700"
                                 style={{
                                   filter: isSelected || isHovered 
-                                    ? 'grayscale(0%) brightness(1.1) drop-shadow(0 0 15px rgba(255,255,255,0.4))' 
-                                    : 'grayscale(0%) brightness(0.7)',
+                                    ? 'grayscale(0%) brightness(1.2) contrast(1.1) saturate(1.2) drop-shadow(0 0 15px rgba(0,0,0,0.3))' 
+                                    : 'grayscale(0%) brightness(1) contrast(1.05) saturate(1.1)',
                                 }}
                               />
                             </div>
@@ -520,9 +520,9 @@ export default function Survey() {
 
                             <p className={`
                               text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-500
-                              ${isSelected ? 'text-white scale-105 font-bold' : ''}
-                              ${isHovered && !isSelected ? 'text-white scale-100' : ''}
-                              ${!isHovered && !isSelected ? 'text-white/40' : ''}
+                              ${isSelected ? 'text-gray-900 scale-105 font-bold' : ''}
+                              ${isHovered && !isSelected ? 'text-gray-800 scale-100' : ''}
+                              ${!isHovered && !isSelected ? 'text-gray-600' : ''}
                             `}>
                               {option.label}
                             </p>
@@ -534,7 +534,7 @@ export default function Survey() {
 
                   {isCommentRequired(currentQuestion.id) && (
                     <div className="mt-4 space-y-2">
-                      <Label htmlFor={`comment-${currentQuestion.id}`} className="text-yellow-300 font-semibold text-sm">
+                      <Label htmlFor={`comment-${currentQuestion.id}`} className="text-orange-600 font-semibold text-sm">
                         Comentário obrigatório (avaliação {ratings[currentQuestion.id] === 2.5 ? 'Ruim' : 'Regular'}) *
                       </Label>
                       <Textarea
@@ -543,7 +543,7 @@ export default function Survey() {
                         onChange={(e) => handleComment(currentQuestion.id, e.target.value)}
                         placeholder="Por favor, explique sua avaliação..."
                         rows={3}
-                        className="resize-none border-yellow-300/50 focus:border-yellow-300"
+                        className="resize-none border-orange-300 focus:border-orange-500"
                         required
                       />
                     </div>
@@ -552,9 +552,9 @@ export default function Survey() {
               </div>
 
               {questionStep === surveyQuestions.length - 1 && (
-                <div className="p-4 sm:p-6 rounded-xl bg-white/5 border border-white/10 space-y-4 mb-6">
+                <div className="p-4 sm:p-6 rounded-xl bg-gray-50 border border-gray-200 space-y-4 mb-6">
                   <div>
-                    <Label htmlFor="general-feedback" className="text-white font-semibold text-sm sm:text-base">
+                    <Label htmlFor="general-feedback" className="text-gray-900 font-semibold text-sm sm:text-base">
                       Deixe suas críticas, sugestões ou elogios 
                     </Label>
                     <Textarea
