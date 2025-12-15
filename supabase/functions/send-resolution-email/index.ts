@@ -61,7 +61,7 @@ const handler = async (req: Request): Promise<Response> => {
 <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.1);">
 <tr>
 <td style="background-color:#ffffff;padding:30px;text-align:center;border-bottom:2px solid #0066cc;">
-<img src="https://i.imgur.com/YqHkQZN.png" alt="TecnoISO" width="180" style="max-width:180px;height:auto;">
+<img src="https://id-preview--dhwpxehdbhdeknkaogeq.lovable.app/tecnoiso-logo-email.png" alt="TecnoISO" width="200" style="max-width:200px;height:auto;">
 <h1 style="color:#1a1a1a;margin:20px 0 0 0;font-size:24px;font-weight:bold;">Feedback Tratado</h1>
 </td>
 </tr>
