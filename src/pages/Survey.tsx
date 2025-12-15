@@ -375,7 +375,7 @@ export default function Survey() {
                 <img 
                   src={tecnoIsoLogo} 
                   alt="Tecnoiso Logo" 
-                  className="h-10 sm:h-20 mb-4"
+                  className="h-10 sm:h-10 mb-4"
                 />
                 <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 text-center">
                   Pesquisa de Satisfação
@@ -446,7 +446,7 @@ export default function Survey() {
                   <img 
                     src={tecnoIsoLogo} 
                     alt="Tecnoiso Logo" 
-                    className="h-8 sm:h-20 mb-2"
+                    className="h-8 sm:h-10 mb-2"
                   />
                   <h2 className="text-lg sm:text-xl font-bold text-gray-900">
                     Pergunta {questionStep + 1} de {surveyQuestions.length}
