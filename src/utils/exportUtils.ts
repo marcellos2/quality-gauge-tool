@@ -1058,6 +1058,25 @@ export const exportToExcel = async (
       });
     });
 
+    // Adicionar referência FRSGQ 026 Rev. 02 no final da tabela
+    ws.addRow([]);
+    const refRowNum = ws.lastRow!.number + 1;
+    
+    // Posicionar acima de STATUS FINAL (coluna S = 19)
+    ws.mergeCells(`R${refRowNum}:S${refRowNum}`);
+    const refCell = ws.getCell(`R${refRowNum}`);
+    refCell.value = "FRSGQ 026\nRev. 02";
+    refCell.font = { name: "Calibri", size: 10, bold: true, color: THEME.black };
+    refCell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    refCell.fill = { type: "pattern", pattern: "solid", fgColor: THEME.white };
+    refCell.border = {
+      top: THEME.borderDark,
+      left: THEME.borderDark,
+      bottom: THEME.borderDark,
+      right: THEME.borderDark
+    } as ExcelJS.Borders;
+    ws.getRow(refRowNum).height = 30;
+
     ws.columns = [
       { width: 8 }, { width: 12 }, { width: 50 }, { width: 30 }, { width: 12 },
       { width: 50 }, { width: 25 }, { width: 50 }, { width: 18 }, { width: 12 },
