@@ -776,7 +776,7 @@ const buildDashboardSheet = (
   const footerRow = 20;
   ws.mergeCells(`A${footerRow}:L${footerRow}`);
   const footerCell = ws.getCell(`A${footerRow}`);
-  footerCell.value = "Meta de Satisfação: " + META_SATISFACAO.toFixed(1) + " | Sistema de Gestão da Qualidade | FRSGQ 026";
+  footerCell.value = "Meta de Satisfação: " + META_SATISFACAO.toFixed(1) + " | Sistema de Gestão da Qualidade | FRSGQ 006";
   footerCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: "FF888888" } };
   footerCell.alignment = { horizontal: "center", vertical: "middle" };
   footerCell.fill = { type: "pattern", pattern: "solid", fgColor: THEME.mediumGray };
@@ -826,7 +826,7 @@ export const exportToExcel = async (
 
     wsOverview.mergeCells("A2:E2");
     const codeCell = wsOverview.getCell("A2");
-    codeCell.value = "FRSGQ 026 | Rev. 02";
+    codeCell.value = "FRSGQ 006 | Rev. 02";
     applySubHeaderStyle(codeCell);
 
     wsOverview.mergeCells("A3:E3");
@@ -919,7 +919,7 @@ export const exportToExcel = async (
     wsSurveys.getCell("A1").value = "TECNOISO - DETALHAMENTO DAS PESQUISAS";
     applySubHeaderStyle(wsSurveys.getCell("A1"));
     wsSurveys.mergeCells("A2:I2");
-    wsSurveys.getCell("A2").value = "FRSGQ 026 | Pesquisas de Satisfação";
+    wsSurveys.getCell("A2").value = "FRSGQ 006 | Pesquisas de Satisfação";
     applyDefaultCell(wsSurveys.getCell("A2"));
 
     wsSurveys.addRow([]);
@@ -963,25 +963,25 @@ export const exportToExcel = async (
     ];
     autofitColumns(wsSurveys);
 
-    // === SHEET 3: FRSGQ 026 — REGISTRO DE OCORRÊNCIAS
-    const ws = wb.addWorksheet("FRSGQ 026", { views: [{ state: "frozen", ySplit: 5 }] });
+    // === SHEET 3: FRSGQ 006 — REGISTRO DE OCORRÊNCIAS
+    const ws = wb.addWorksheet("FRSGQ 006", { views: [{ state: "frozen", ySplit: 5 }] });
 
     ws.mergeCells("A1:J1");
     ws.getCell("A1").value = "TECNOISO";
     applySubHeaderStyle(ws.getCell("A1"));
 
     ws.mergeCells("K1:S1");
-    ws.getCell("K1").value = "REGISTRO DE OCORRÊNCIAS - FRSGQ 026";
+    ws.getCell("K1").value = "REGISTRO DE OCORRÊNCIAS - FRSGQ 006";
     applyHeaderStyle(ws.getCell("K1"));
 
     ws.mergeCells("A2:Q2");
     ws.getCell("A2").value = "Sistema de Gestão da Qualidade";
     applyDefaultCell(ws.getCell("A2"));
 
-    // Referência FRSGQ 026 Rev. 02 no cabeçalho (colunas R-S, linhas 2-3)
+    // Referência FRSGQ 006 Rev. 02 no cabeçalho (colunas R-S, linhas 2-3)
     ws.mergeCells("R2:S3");
     const headerRefCell = ws.getCell("R2");
-    headerRefCell.value = "FRSGQ 026\nRev. 02";
+    headerRefCell.value = "FRSGQ 006\nRev. 02";
     headerRefCell.font = { name: "Calibri", size: 10, bold: true, color: THEME.black };
     headerRefCell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     headerRefCell.fill = { type: "pattern", pattern: "solid", fgColor: THEME.white };
@@ -1083,7 +1083,7 @@ export const exportToExcel = async (
 
     // Finalizar
     const filterLabel = filter === "all" ? "Completo" : filter === "critical" ? "Criticos" : "NaoCriticos";
-    const fileName = `FRSGQ 026 - Registro de Ocorrências${filterLabel}_${new Date().toISOString().split("T")[0]}.xlsx`;
+    const fileName = `FRSGQ 006 - Registro de Ocorrências${filterLabel}_${new Date().toISOString().split("T")[0]}.xlsx`;
 
     const buffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
