@@ -1887,18 +1887,29 @@ export default function Dashboard() {
                     <div className="flex justify-between items-start mb-3">
                       <h4 className="font-semibold text-slate-900 dark:text-white flex-1">{item.question_text}</h4>
                       <div className="flex gap-2 ml-4">
-                        <span className={`px-3 py-1 rounded-lg text-xs font-bold ${
-                          item.is_critical 
-                            ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' 
-                            : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                        }`}>
-                          {getRatingLabel(item.rating)} ({normalizeRating(item.rating)})
-                        </span>
-                        {item.is_critical && (
-                          <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg">
-                            ⚠ Crítico
-                          </span>
-                        )}
+                        {(() => {
+                          const isSatisfacaoGeral = isGeneralSatisfactionQuestion(item.question_text);
+                          const showAsCritical = item.is_critical && !isSatisfacaoGeral;
+                          return (
+                            <>
+                              <span className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                                showAsCritical 
+                                  ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' 
+                                  : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                              }`}>
+                                {isSatisfacaoGeral 
+                                  ? (normalizeRating(item.rating) === 10 ? 'Sim' : 'Não')
+                                  : `${getRatingLabel(item.rating)} (${normalizeRating(item.rating)})`
+                                }
+                              </span>
+                              {showAsCritical && (
+                                <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg">
+                                  ⚠ Crítico
+                                </span>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
 
@@ -1909,12 +1920,20 @@ export default function Dashboard() {
                     )}
 
                     <div className="flex justify-between items-center mt-4">
-                      {item.resolution_deadline && (
+                      {item.resolution_deadline && !isGeneralSatisfactionQuestion(item.question_text) && (
                         <span className={`text-sm font-medium ${getDeadlineColor(item.resolution_deadline)}`}>
                           ⏰ Prazo: {new Date(item.resolution_deadline).toLocaleDateString('pt-BR')}
                         </span>
                       )}
                       {(() => {
+                        // Satisfação Geral não precisa de resolução
+                        if (isGeneralSatisfactionQuestion(item.question_text)) {
+                          return (
+                            <span className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-sm font-medium">
+                              Apenas recomendação
+                            </span>
+                          );
+                        }
                         const normalized = normalizeRating(item.rating);
                         if (normalized >= 8) {
                           return (
