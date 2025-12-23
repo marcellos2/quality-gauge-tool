@@ -189,7 +189,10 @@ export default function Survey() {
     
     try {
       const overallScore = calculateOverallScore();
-      const hasCriticalIssues = Object.values(ratings).some(rating => rating === 2.5);
+      // Verificar issues críticos apenas para perguntas do tipo "level" (não binário)
+      const hasCriticalIssues = surveyQuestions
+        .filter(q => q.type !== "binary")
+        .some(q => ratings[q.id] === 2.5);
 
       console.log("📈 Overall Score calculado:", overallScore);
       console.log("⚠️ Tem issues críticos?", hasCriticalIssues);
@@ -234,7 +237,8 @@ export default function Survey() {
         
         console.log(`   Questão ${question.id}: rating numérico =`, numericRating, `(tipo: ${typeof numericRating})`);
         
-        const isCritical = (numericRating === 2.5);
+        // Perguntas do tipo "binary" (Sim/Não) NUNCA são críticas - não contam para pontuação
+        const isCritical = question.type !== "binary" && numericRating === 2.5;
         
         return {
           survey_response_id: surveyId,
