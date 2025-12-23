@@ -1681,11 +1681,11 @@ export default function Dashboard() {
 
                               y = 55;
 
-                              // Title with emoji
+                              // Title
                               doc.setTextColor(26, 26, 26);
                               doc.setFontSize(16);
                               doc.setFont('helvetica', 'bold');
-                              doc.text('📋 Questionário Pesquisa de Satisfação', pageWidth / 2, y, { align: 'center' });
+                              doc.text('Questionario Pesquisa de Satisfacao', pageWidth / 2, y, { align: 'center' });
                               y += 15;
 
                               // Info section
@@ -1696,22 +1696,22 @@ export default function Dashboard() {
                               doc.roundedRect(margin, y, pageWidth - 2 * margin, 30, 3, 3, 'FD');
                               y += 10;
                               doc.setTextColor(60, 60, 60);
-                              doc.text('🏢 Empresa: ____________________________________', margin + 5, y);
+                              doc.text('Empresa: ____________________________________', margin + 5, y);
                               y += 8;
-                              doc.text('👤 Nome: _______________________________________', margin + 5, y);
+                              doc.text('Nome: _______________________________________', margin + 5, y);
                               y += 8;
-                              doc.text('📧 E-mail: ______________________________________', margin + 5, y);
+                              doc.text('E-mail: ______________________________________', margin + 5, y);
                               y += 18;
 
-                              // Questions with emojis
+                              // Questions
                               const questions = [
-                                { num: 1, emoji: '💼', text: 'Área Comercial - Como você avalia o retorno de e-mails, a agilidade nas respostas e o suporte telefônico da nossa equipe comercial?' },
-                                { num: 2, emoji: '📞', text: 'Atendimento e Recepção - Como você classifica o atendimento telefônico e a recepção presencial de clientes em nossa empresa?' },
-                                { num: 3, emoji: '🚚', text: 'Centro de Operações e Logística - Como você avalia a agilidade nas informações e a eficiência na entrega ou retirada de equipamentos?' },
-                                { num: 4, emoji: '🔧', text: 'Manutenção - Como você avalia a qualidade do serviço de manutenção e a limpeza dos equipamentos após o reparo?' },
-                                { num: 5, emoji: '✨', text: 'Calibração e Limpeza - Como você classifica o serviço de calibração e limpeza dos equipamentos?' },
-                                { num: 6, emoji: '📄', text: 'Certificados - Como você avalia o prazo de entrega dos certificados após a calibração?' },
-                                { num: 7, emoji: '⭐', text: 'Satisfação Geral - Você recomendaria a Tecnoiso para outras empresas ou parceiros comerciais?', isBinary: true }
+                                { num: 1, text: 'Area Comercial - Como voce avalia o retorno de e-mails, a agilidade nas respostas e o suporte telefonico da nossa equipe comercial?' },
+                                { num: 2, text: 'Atendimento e Recepcao - Como voce classifica o atendimento telefonico e a recepcao presencial de clientes em nossa empresa?' },
+                                { num: 3, text: 'Centro de Operacoes e Logistica - Como voce avalia a agilidade nas informacoes e a eficiencia na entrega ou retirada de equipamentos?' },
+                                { num: 4, text: 'Manutencao - Como voce avalia a qualidade do servico de manutencao e a limpeza dos equipamentos apos o reparo?' },
+                                { num: 5, text: 'Calibracao e Limpeza - Como voce classifica o servico de calibracao e limpeza dos equipamentos?' },
+                                { num: 6, text: 'Certificados - Como voce avalia o prazo de entrega dos certificados apos a calibracao?' },
+                                { num: 7, text: 'Satisfacao Geral - Voce recomendaria a Tecnoiso para outras empresas ou parceiros comerciais?', isBinary: true }
                               ];
 
                               questions.forEach((q, index) => {
@@ -1727,25 +1727,25 @@ export default function Dashboard() {
                                 doc.setFontSize(10);
                                 doc.setFont('helvetica', 'bold');
                                 doc.setTextColor(229, 57, 53);
-                                doc.text(`${q.emoji} ${q.num}.`, margin + 5, y + 8);
+                                doc.text(`${q.num}.`, margin + 5, y + 8);
 
                                 doc.setFont('helvetica', 'normal');
                                 doc.setTextColor(26, 26, 26);
                                 const lines = doc.splitTextToSize(q.text, pageWidth - 2 * margin - 20);
-                                doc.text(lines, margin + 20, y + 8);
+                                doc.text(lines, margin + 15, y + 8);
 
                                 const optionsY = y + 8 + (lines.length * 4) + 8;
                                 doc.setFontSize(9);
                                 doc.setTextColor(80, 80, 80);
                                 
                                 if (q.isBinary) {
-                                  const options = ['( ) ✅ Sim', '( ) ❌ Não'];
+                                  const options = ['( ) Sim', '( ) Nao'];
                                   const optionsText = options.join('          ');
-                                  doc.text(optionsText, margin + 20, optionsY);
+                                  doc.text(optionsText, margin + 15, optionsY);
                                 } else {
-                                  const options = ['( ) 🌟 Ótimo', '( ) 👍 Bom', '( ) 😐 Regular', '( ) 👎 Ruim'];
+                                  const options = ['( ) Otimo', '( ) Bom', '( ) Regular', '( ) Ruim'];
                                   const optionsText = options.join('     ');
-                                  doc.text(optionsText, margin + 20, optionsY);
+                                  doc.text(optionsText, margin + 15, optionsY);
                                 }
 
                                 y += boxHeight + 8;
@@ -1760,7 +1760,7 @@ export default function Dashboard() {
                               doc.setFontSize(10);
                               doc.setFont('helvetica', 'bold');
                               doc.setTextColor(26, 26, 26);
-                              doc.text('💬 Comentários Adicionais:', margin, y);
+                              doc.text('Comentarios Adicionais:', margin, y);
                               y += 5;
                               doc.setDrawColor(200, 200, 200);
                               doc.line(margin, y, pageWidth - margin, y);
@@ -1775,8 +1775,8 @@ export default function Dashboard() {
                               doc.setFontSize(8);
                               doc.setFont('helvetica', 'italic');
                               doc.setTextColor(128, 128, 128);
-                              doc.text('🙏 Obrigado pela sua colaboração!', pageWidth / 2, pageHeight - 15, { align: 'center' });
-                              doc.text('Tecnoiso - Sistema de Gestão da Qualidade', pageWidth / 2, pageHeight - 10, { align: 'center' });
+                              doc.text('Obrigado pela sua colaboracao!', pageWidth / 2, pageHeight - 15, { align: 'center' });
+                              doc.text('Tecnoiso - Sistema de Gestao da Qualidade', pageWidth / 2, pageHeight - 10, { align: 'center' });
 
                               doc.save('FRSGQ-026_Questionario_Pesquisa_Satisfacao.pdf');
                               toast.success('Documento baixado com sucesso!');
