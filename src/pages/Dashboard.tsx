@@ -1649,16 +1649,19 @@ export default function Dashboard() {
                             const margin = 20;
                             let y = margin;
 
-                            // Header
-                            doc.setFillColor(220, 20, 60);
+                            // Header - fundo branco com logo
+                            doc.setFillColor(255, 255, 255);
                             doc.rect(0, 0, pageWidth, 35, 'F');
-                            doc.setTextColor(255, 255, 255);
-                            doc.setFontSize(18);
-                            doc.setFont('helvetica', 'bold');
-                            doc.text('TECNOISO', margin, 22);
+                            
+                            // Adicionar logo Tecnoiso
+                            const logoImg = new Image();
+                            logoImg.src = '/tecnoiso-logo-email.png';
+                            doc.addImage(logoImg, 'PNG', margin, 8, 50, 18);
+                            
+                            doc.setTextColor(100, 100, 100);
                             doc.setFontSize(10);
                             doc.setFont('helvetica', 'normal');
-                            doc.text('FRSGQ 026 Rev. 02', pageWidth - margin, 22, { align: 'right' });
+                            doc.text('FRSGQ 026 Rev. 02', pageWidth - margin, 18, { align: 'right' });
 
                             y = 50;
 
@@ -1706,7 +1709,7 @@ export default function Dashboard() {
 
                               doc.setFontSize(10);
                               doc.setFont('helvetica', 'bold');
-                              doc.setTextColor(220, 20, 60);
+                              doc.setTextColor(200, 30, 30);
                               doc.text(`${q.num}.`, margin + 5, y + 8);
 
                               doc.setFont('helvetica', 'normal');
