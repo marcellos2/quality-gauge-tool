@@ -15,7 +15,8 @@ import {
   LogOut, AlertCircle, Clock, CheckCircle2, BarChart3, Home, FileText, 
   Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User, 
   FileSpreadsheet, FileDown, Search, Filter, Trash2, Users, Target,
-  PieChart as PieChartIcon, Activity, Bell, AlertTriangle, Eye, Volume2, VolumeX
+  PieChart as PieChartIcon, Activity, Bell, AlertTriangle, Eye, Volume2, VolumeX,
+  FolderOpen
 } from "lucide-react";
 import { 
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, 
@@ -23,6 +24,7 @@ import {
   AreaChart, Area
 } from 'recharts';
 import { exportToExcel, exportToPDF, type ExportFilter } from "@/utils/exportUtils";
+import jsPDF from 'jspdf';
 
 interface SurveyResponse {
   id: string;
@@ -743,6 +745,7 @@ export default function Dashboard() {
             { id: "overview", icon: Home, label: "Visão Geral", color: "from-blue-500 to-blue-600" },
             { id: "surveys", icon: FileText, label: "Pesquisas", color: "from-emerald-500 to-emerald-600" },
             { id: "analytics", icon: BarChart3, label: "Análises", color: "from-purple-500 to-purple-600" },
+            { id: "documents", icon: FolderOpen, label: "Documentos", color: "from-teal-500 to-teal-600" },
             { id: "settings", icon: Settings, label: "Configurações", color: "from-orange-500 to-orange-600" }
           ].map(item => (
             <button
@@ -1605,6 +1608,190 @@ export default function Dashboard() {
                           }).length}
                         </p>
                         <p className="text-sm text-red-600/70 dark:text-red-400/70 font-medium mt-1">Críticos Pendentes</p>
+                      </div>
+                    </div>
+                  </Card>
+                </div>
+              )}
+
+              {activeTab === "documents" && (
+                <div className="space-y-6">
+                  <Card className="p-8 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
+                    <div className="flex items-center gap-4 mb-8">
+                      <div className="p-3 rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 shadow-lg shadow-teal-500/30">
+                        <FolderOpen className="h-6 w-6 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Documentos e Modelos</h3>
+                        <p className="text-sm text-slate-500">Baixe modelos e formulários do sistema</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="group p-6 bg-gradient-to-br from-teal-50 to-cyan-100/50 dark:from-teal-950/30 dark:to-cyan-900/20 rounded-2xl border border-teal-200 dark:border-teal-800 hover:shadow-lg hover:shadow-teal-500/10 transition-all">
+                        <div className="flex items-start gap-4 mb-4">
+                          <div className="p-3 rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 shadow-lg shadow-teal-500/30 group-hover:scale-110 transition-transform">
+                            <FileText className="h-6 w-6 text-white" />
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-bold text-teal-900 dark:text-teal-200">FRSGQ 026</p>
+                            <p className="text-sm text-teal-600 dark:text-teal-400 mb-2">Questionário Pesquisa de Satisfação</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              Modelo do formulário de pesquisa de satisfação utilizado para coletar feedback dos clientes.
+                            </p>
+                          </div>
+                        </div>
+                        <Button 
+                          onClick={() => {
+                            const doc = new jsPDF();
+                            const pageWidth = doc.internal.pageSize.getWidth();
+                            const pageHeight = doc.internal.pageSize.getHeight();
+                            const margin = 20;
+                            let y = margin;
+
+                            // Header
+                            doc.setFillColor(220, 20, 60);
+                            doc.rect(0, 0, pageWidth, 35, 'F');
+                            doc.setTextColor(255, 255, 255);
+                            doc.setFontSize(18);
+                            doc.setFont('helvetica', 'bold');
+                            doc.text('TECNOISO', margin, 22);
+                            doc.setFontSize(10);
+                            doc.setFont('helvetica', 'normal');
+                            doc.text('FRSGQ 026 Rev. 02', pageWidth - margin, 22, { align: 'right' });
+
+                            y = 50;
+
+                            // Title
+                            doc.setTextColor(0, 0, 0);
+                            doc.setFontSize(16);
+                            doc.setFont('helvetica', 'bold');
+                            doc.text('Questionário Pesquisa de Satisfação', pageWidth / 2, y, { align: 'center' });
+                            y += 15;
+
+                            // Info section
+                            doc.setFontSize(10);
+                            doc.setFont('helvetica', 'normal');
+                            doc.setDrawColor(200, 200, 200);
+                            doc.setFillColor(248, 248, 248);
+                            doc.roundedRect(margin, y, pageWidth - 2 * margin, 25, 3, 3, 'FD');
+                            y += 8;
+                            doc.text('Empresa: ____________________________________', margin + 5, y);
+                            y += 8;
+                            doc.text('Nome: _______________________________________', margin + 5, y);
+                            y += 8;
+                            doc.text('E-mail: ______________________________________', margin + 5, y);
+                            y += 18;
+
+                            // Questions
+                            const questions = [
+                              { num: 1, text: 'Área Comercial - Como você avalia o retorno de e-mails, a agilidade nas respostas e o suporte telefônico da nossa equipe comercial?' },
+                              { num: 2, text: 'Atendimento e Recepção - Como você classifica o atendimento telefônico e a recepção presencial de clientes em nossa empresa?' },
+                              { num: 3, text: 'Centro de Operações e Logística - Como você avalia a agilidade nas informações e a eficiência na entrega ou retirada de equipamentos?' },
+                              { num: 4, text: 'Manutenção - Como você avalia a qualidade do serviço de manutenção e a limpeza dos equipamentos após o reparo?' },
+                              { num: 5, text: 'Calibração e Limpeza - Como você classifica o serviço de calibração e limpeza dos equipamentos?' },
+                              { num: 6, text: 'Certificados - Como você avalia o prazo de entrega dos certificados após a calibração?' },
+                              { num: 7, text: 'Satisfação Geral - Você recomendaria a Tecnoiso para outras empresas ou parceiros comerciais?', isBinary: true }
+                            ];
+
+                            questions.forEach((q, index) => {
+                              if (y > pageHeight - 60) {
+                                doc.addPage();
+                                y = margin;
+                              }
+
+                              doc.setFillColor(248, 248, 248);
+                              const boxHeight = q.isBinary ? 35 : 45;
+                              doc.roundedRect(margin, y, pageWidth - 2 * margin, boxHeight, 3, 3, 'F');
+
+                              doc.setFontSize(10);
+                              doc.setFont('helvetica', 'bold');
+                              doc.setTextColor(220, 20, 60);
+                              doc.text(`${q.num}.`, margin + 5, y + 8);
+
+                              doc.setFont('helvetica', 'normal');
+                              doc.setTextColor(0, 0, 0);
+                              const lines = doc.splitTextToSize(q.text, pageWidth - 2 * margin - 15);
+                              doc.text(lines, margin + 15, y + 8);
+
+                              const optionsY = y + 8 + (lines.length * 4) + 8;
+                              doc.setFontSize(9);
+                              
+                              if (q.isBinary) {
+                                const options = ['( ) Sim', '( ) Não'];
+                                const optionsText = options.join('          ');
+                                doc.text(optionsText, margin + 15, optionsY);
+                              } else {
+                                const options = ['( ) Ótimo', '( ) Bom', '( ) Regular', '( ) Ruim'];
+                                const optionsText = options.join('     ');
+                                doc.text(optionsText, margin + 15, optionsY);
+                              }
+
+                              y += boxHeight + 8;
+                            });
+
+                            // Comments section
+                            if (y > pageHeight - 50) {
+                              doc.addPage();
+                              y = margin;
+                            }
+
+                            doc.setFontSize(10);
+                            doc.setFont('helvetica', 'bold');
+                            doc.setTextColor(0, 0, 0);
+                            doc.text('Comentários Adicionais:', margin, y);
+                            y += 5;
+                            doc.setDrawColor(200, 200, 200);
+                            doc.line(margin, y, pageWidth - margin, y);
+                            y += 10;
+                            doc.line(margin, y, pageWidth - margin, y);
+                            y += 10;
+                            doc.line(margin, y, pageWidth - margin, y);
+                            y += 10;
+                            doc.line(margin, y, pageWidth - margin, y);
+
+                            // Footer
+                            doc.setFontSize(8);
+                            doc.setFont('helvetica', 'italic');
+                            doc.setTextColor(128, 128, 128);
+                            doc.text('Obrigado pela sua colaboração!', pageWidth / 2, pageHeight - 15, { align: 'center' });
+                            doc.text('Tecnoiso - Sistema de Gestão da Qualidade', pageWidth / 2, pageHeight - 10, { align: 'center' });
+
+                            doc.save('FRSGQ-026_Questionario_Pesquisa_Satisfacao.pdf');
+                            toast.success('Documento baixado com sucesso!');
+                          }}
+                          className="w-full bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white shadow-lg shadow-teal-500/30 rounded-xl px-6"
+                        >
+                          <Download className="h-4 w-4 mr-2" />
+                          Baixar Modelo PDF
+                        </Button>
+                      </div>
+
+                      <div className="group p-6 bg-gradient-to-br from-indigo-50 to-violet-100/50 dark:from-indigo-950/30 dark:to-violet-900/20 rounded-2xl border border-indigo-200 dark:border-indigo-800 hover:shadow-lg hover:shadow-indigo-500/10 transition-all">
+                        <div className="flex items-start gap-4 mb-4">
+                          <div className="p-3 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 shadow-lg shadow-indigo-500/30 group-hover:scale-110 transition-transform">
+                            <Target className="h-6 w-6 text-white" />
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-bold text-indigo-900 dark:text-indigo-200">Link da Pesquisa</p>
+                            <p className="text-sm text-indigo-600 dark:text-indigo-400 mb-2">Pesquisa Online para Clientes</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              Link para enviar aos clientes preencherem a pesquisa de satisfação online.
+                            </p>
+                          </div>
+                        </div>
+                        <Button 
+                          onClick={() => {
+                            const surveyUrl = `${window.location.origin}/survey`;
+                            navigator.clipboard.writeText(surveyUrl);
+                            toast.success('Link copiado para a área de transferência!');
+                          }}
+                          variant="outline"
+                          className="w-full border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-xl px-6"
+                        >
+                          <Eye className="h-4 w-4 mr-2" />
+                          Copiar Link da Pesquisa
+                        </Button>
                       </div>
                     </div>
                   </Card>
