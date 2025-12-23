@@ -167,6 +167,18 @@ const normalizeRating = (rating: number): number => {
   return conversionMap[rating] ?? rating;
 };
 
+const isGeneralSatisfactionQuestion = (questionText: string) => {
+  const t = (questionText || "").toLowerCase();
+  return t.includes("satisfação geral");
+};
+
+const doesItemNeedResolution = (item: { question_text: string; rating: number }) => {
+  // "Satisfação Geral" é apenas Sim/Não (recomendação): não tem nota e não exige resolução
+  if (isGeneralSatisfactionQuestion(item.question_text)) return false;
+  const normalized = normalizeRating(item.rating);
+  return normalized === 2.5 || normalized === 6;
+};
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const [surveys, setSurveys] = useState<SurveyResponse[]>([]);
@@ -464,12 +476,10 @@ export default function Dashboard() {
       
       // Verifica os itens da pesquisa para determinar o status real
       const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-      const itemsNeedingResolution = surveyItemsList.filter(item => {
-        const normalized = normalizeRating(item.rating);
-        return normalized === 2.5 || normalized === 6;
-      });
+      const itemsNeedingResolution = surveyItemsList.filter(doesItemNeedResolution);
       const hasUnresolvedItems = itemsNeedingResolution.some(item => !item.resolved_at);
       const hasCriticalUnresolved = surveyItemsList.some(item => {
+        if (isGeneralSatisfactionQuestion(item.question_text)) return false;
         const normalized = normalizeRating(item.rating);
         return normalized === 2.5 && !item.resolved_at;
       });
@@ -486,30 +496,35 @@ export default function Dashboard() {
   const getFilteredSurveyItems = () => {
     return surveyItems.filter(item => {
       if (itemFilter === "all") return true;
+
       if (itemFilter === "critical") {
+        if (isGeneralSatisfactionQuestion(item.question_text)) return false;
         const normalized = normalizeRating(item.rating);
         return item.is_critical && !item.resolved_at && (normalized === 2.5 || normalized === 6);
       }
+
       if (itemFilter === "resolved") return item.resolved_at !== null;
-      if (itemFilter === "pending") return !item.resolved_at;
+
+      if (itemFilter === "pending") {
+        return !item.resolved_at && doesItemNeedResolution(item);
+      }
+
       return true;
     });
   };
 
   const getSurveyRealStatus = (survey: SurveyResponse) => {
     const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-    const itemsNeedingResolution = surveyItemsList.filter(item => {
-      const normalized = normalizeRating(item.rating);
-      return normalized === 2.5 || normalized === 6;
-    });
-    
+    const itemsNeedingResolution = surveyItemsList.filter(doesItemNeedResolution);
+
     const hasCriticalUnresolved = surveyItemsList.some(item => {
+      if (isGeneralSatisfactionQuestion(item.question_text)) return false;
       const normalized = normalizeRating(item.rating);
       return normalized === 2.5 && !item.resolved_at;
     });
-    
+
     const hasUnresolvedItems = itemsNeedingResolution.some(item => !item.resolved_at);
-    
+
     if (hasCriticalUnresolved) return "critical";
     if (hasUnresolvedItems) return "pending";
     return "resolved";
