@@ -385,7 +385,7 @@ export default function Dashboard() {
       if (normalized === 10) return "Otimo (10)";
       if (normalized === 8) return "Bom (8)";
       if (normalized === 6) return "Regular (6)";
-      if (normalized === 2.5) return "Ruim (2.5)";
+      if (normalized === 2.5) return "Ruim (2,5)";
       return `${rating}`;
     };
 
@@ -466,7 +466,7 @@ export default function Dashboard() {
     doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
-    doc.text('PESQUISA DE SATISFACÃO', pageWidth - margin, yPos + 8, { align: 'right' });
+    doc.text('PESQUISA DE SATISFACAO', pageWidth - margin, yPos + 8, { align: 'right' });
     
     doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
     doc.setFontSize(10);
@@ -592,7 +592,7 @@ export default function Dashboard() {
         doc.setTextColor(100, 100, 100);
         doc.setFontSize(8);
         doc.setFont('helvetica', 'italic');
-        doc.text('Comentario:', margin + 18, commentStartY);
+        doc.text('Observacao:', margin + 18, commentStartY);
         
         let commentY = commentStartY + 4;
         commentLines.forEach((line: string) => {
@@ -649,7 +649,7 @@ export default function Dashboard() {
       doc.setFontSize(8);
       doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
       doc.text('TecnoISO - Sistema de Gestao da Qualidade', margin, pageHeight - 8);
-      doc.text(`Pagina ${i} de ${pageCount}`, pageWidth - margin, pageHeight - 8, { align: 'right' });
+      doc.text('Pag. ' + i + ' de ' + pageCount, pageWidth - margin, pageHeight - 8, { align: 'right' });
     }
 
     // Abrir para impressão
