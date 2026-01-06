@@ -389,33 +389,21 @@ export default function Dashboard() {
       return `${rating}`;
     };
 
-    // Função para remover acentos e caracteres especiais
-    const removeAccents = (str: string) => {
+    // Funcao para converter caracteres acentuados para versao sem acento (compativel com jsPDF)
+    const normalizeText = (str: string): string => {
+      if (!str) return '';
+      // Primeiro normaliza para NFD para separar caracteres base dos acentos
+      // Depois remove os acentos (combining diacritical marks)
+      // E converte cedilha manualmente
       return str
+        .replace(/ç/g, 'c')
+        .replace(/Ç/g, 'C')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^\x00-\x7F]/g, (char) => {
-          const map: { [key: string]: string } = {
-            'ç': 'c', 'Ç': 'C',
-            'ã': 'a', 'Ã': 'A',
-            'õ': 'o', 'Õ': 'O',
-            'á': 'a', 'Á': 'A',
-            'à': 'a', 'À': 'A',
-            'â': 'a', 'Â': 'A',
-            'é': 'e', 'É': 'E',
-            'ê': 'e', 'Ê': 'E',
-            'í': 'i', 'Í': 'I',
-            'ó': 'o', 'Ó': 'O',
-            'ô': 'o', 'Ô': 'O',
-            'ú': 'u', 'Ú': 'U',
-            'ü': 'u', 'Ü': 'U',
-            '\u2013': '-', '\u2014': '-',
-            '\u201c': '"', '\u201d': '"',
-            '\u2018': "'", '\u2019': "'",
-            '\u2026': '...',
-          };
-          return map[char] || '';
-        });
+        .replace(/[""]/g, '"')
+        .replace(/['']/g, "'")
+        .replace(/[–—]/g, '-')
+        .replace(/…/g, '...');
     };
 
     const doc = new jsPDF();
@@ -500,8 +488,8 @@ export default function Dashboard() {
     const col1X = margin + 5;
     const col2X = pageWidth / 2 + 5;
     
-    doc.text(`Cliente: ${removeAccents(survey.client_name)}`, col1X, yPos + 18);
-    doc.text(`Empresa: ${removeAccents(survey.company)}`, col1X, yPos + 28);
+    doc.text(`Cliente: ${normalizeText(survey.client_name)}`, col1X, yPos + 18);
+    doc.text(`Empresa: ${normalizeText(survey.company)}`, col1X, yPos + 28);
     doc.text(`E-mail: ${survey.client_email}`, col2X, yPos + 18);
     
     // Score com destaque
@@ -521,9 +509,9 @@ export default function Dashboard() {
 
     yPos += 15;
 
-    // Função para quebrar texto em múltiplas linhas
+    // Funcao para quebrar texto em multiplas linhas
     const wrapText = (text: string, maxWidth: number): string[] => {
-      const cleanText = removeAccents(text);
+      const cleanText = normalizeText(text);
       return doc.splitTextToSize(cleanText, maxWidth);
     };
 
@@ -1890,7 +1878,7 @@ export default function Dashboard() {
                             doc.setTextColor(0, 0, 0);
                             doc.setFontSize(16);
                             doc.setFont('helvetica', 'bold');
-                            doc.text('Questionário Pesquisa de Satisfação', pageWidth / 2, y, { align: 'center' });
+                            doc.text('Questionario Pesquisa de Satisfacao', pageWidth / 2, y, { align: 'center' });
                             y += 15;
 
                             // Info section
@@ -1909,13 +1897,13 @@ export default function Dashboard() {
 
                             // Questions
                             const questions = [
-                              { num: 1, text: 'Área Comercial - Como você avalia o retorno de e-mails, a agilidade nas respostas e o suporte telefônico da nossa equipe comercial?' },
-                              { num: 2, text: 'Atendimento e Recepção - Como você classifica o atendimento telefônico e a recepção presencial de clientes em nossa empresa?' },
-                              { num: 3, text: 'Centro de Operações e Logística - Como você avalia a agilidade nas informações e a eficiência na entrega ou retirada de equipamentos?' },
-                              { num: 4, text: 'Manutenção - Como você avalia a qualidade do serviço de manutenção e a limpeza dos equipamentos após o reparo?' },
-                              { num: 5, text: 'Calibração e Limpeza - Como você classifica o serviço de calibração e limpeza dos equipamentos?' },
-                              { num: 6, text: 'Certificados - Como você avalia o prazo de entrega dos certificados após a calibração?' },
-                              { num: 7, text: 'Satisfação Geral - Você recomendaria a Tecnoiso para outras empresas ou parceiros comerciais?', isBinary: true }
+                              { num: 1, text: 'Area Comercial - Como voce avalia o retorno de e-mails, a agilidade nas respostas e o suporte telefonico da nossa equipe comercial?' },
+                              { num: 2, text: 'Atendimento e Recepcao - Como voce classifica o atendimento telefonico e a recepcao presencial de clientes em nossa empresa?' },
+                              { num: 3, text: 'Centro de Operacoes e Logistica - Como voce avalia a agilidade nas informacoes e a eficiencia na entrega ou retirada de equipamentos?' },
+                              { num: 4, text: 'Manutencao - Como voce avalia a qualidade do servico de manutencao e a limpeza dos equipamentos apos o reparo?' },
+                              { num: 5, text: 'Calibracao e Limpeza - Como voce classifica o servico de calibracao e limpeza dos equipamentos?' },
+                              { num: 6, text: 'Certificados - Como voce avalia o prazo de entrega dos certificados apos a calibracao?' },
+                              { num: 7, text: 'Satisfacao Geral - Voce recomendaria a Tecnoiso para outras empresas ou parceiros comerciais?', isBinary: true }
                             ];
 
                             questions.forEach((q, index) => {
@@ -1942,11 +1930,11 @@ export default function Dashboard() {
                               doc.setFontSize(9);
                               
                               if (q.isBinary) {
-                                const options = ['( ) Sim', '( ) Não'];
+                                const options = ['( ) Sim', '( ) Nao'];
                                 const optionsText = options.join('          ');
                                 doc.text(optionsText, margin + 15, optionsY);
                               } else {
-                                const options = ['( ) Ótimo', '( ) Bom', '( ) Regular', '( ) Ruim'];
+                                const options = ['( ) Otimo', '( ) Bom', '( ) Regular', '( ) Ruim'];
                                 const optionsText = options.join('     ');
                                 doc.text(optionsText, margin + 15, optionsY);
                               }
@@ -1963,7 +1951,7 @@ export default function Dashboard() {
                             doc.setFontSize(10);
                             doc.setFont('helvetica', 'bold');
                             doc.setTextColor(0, 0, 0);
-                            doc.text('Comentários Adicionais:', margin, y);
+                            doc.text('Comentarios Adicionais:', margin, y);
                             y += 5;
                             doc.setDrawColor(200, 200, 200);
                             doc.line(margin, y, pageWidth - margin, y);
@@ -1978,8 +1966,8 @@ export default function Dashboard() {
                             doc.setFontSize(8);
                             doc.setFont('helvetica', 'italic');
                             doc.setTextColor(128, 128, 128);
-                            doc.text('Obrigado pela sua colaboração!', pageWidth / 2, pageHeight - 15, { align: 'center' });
-                            doc.text('Tecnoiso - Sistema de Gestão da Qualidade', pageWidth / 2, pageHeight - 10, { align: 'center' });
+                            doc.text('Obrigado pela sua colaboracao!', pageWidth / 2, pageHeight - 15, { align: 'center' });
+                            doc.text('Tecnoiso - Sistema de Gestao da Qualidade', pageWidth / 2, pageHeight - 10, { align: 'center' });
 
                             doc.save('FRSGQ-026_Questionario_Pesquisa_Satisfacao.pdf');
                             toast.success('Documento baixado com sucesso!');
