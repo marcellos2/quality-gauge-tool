@@ -379,31 +379,14 @@ export default function Dashboard() {
     
     const getRatingLabelPDF = (rating: number, questionText: string) => {
       if (isGeneralSatisfactionQuestion(questionText)) {
-        return rating === 10 ? "Sim" : "Nao";
+        return rating === 10 ? "Sim" : "Não";
       }
       const normalized = normalizeRating(rating);
-      if (normalized === 10) return "Otimo (10)";
+      if (normalized === 10) return "Ótimo (10)";
       if (normalized === 8) return "Bom (8)";
       if (normalized === 6) return "Regular (6)";
       if (normalized === 2.5) return "Ruim (2,5)";
       return `${rating}`;
-    };
-
-    // Funcao para converter caracteres acentuados para versao sem acento (compativel com jsPDF)
-    const normalizeText = (str: string): string => {
-      if (!str) return '';
-      // Primeiro normaliza para NFD para separar caracteres base dos acentos
-      // Depois remove os acentos (combining diacritical marks)
-      // E converte cedilha manualmente
-      return str
-        .replace(/ç/g, 'c')
-        .replace(/Ç/g, 'C')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[""]/g, '"')
-        .replace(/['']/g, "'")
-        .replace(/[–—]/g, '-')
-        .replace(/…/g, '...');
     };
 
     const doc = new jsPDF();
@@ -412,6 +395,33 @@ export default function Dashboard() {
     const margin = 15;
     const contentWidth = pageWidth - (margin * 2);
     let yPos = 15;
+
+    // Carregar e registrar fontes Roboto com suporte UTF-8
+    const loadFont = async (url: string): Promise<string> => {
+      const response = await fetch(url);
+      const arrayBuffer = await response.arrayBuffer();
+      const uint8Array = new Uint8Array(arrayBuffer);
+      let binary = '';
+      for (let i = 0; i < uint8Array.length; i++) {
+        binary += String.fromCharCode(uint8Array[i]);
+      }
+      return btoa(binary);
+    };
+
+    try {
+      const [robotoRegular, robotoBold] = await Promise.all([
+        loadFont('/fonts/Roboto-Regular.ttf'),
+        loadFont('/fonts/Roboto-Bold.ttf')
+      ]);
+
+      doc.addFileToVFS('Roboto-Regular.ttf', robotoRegular);
+      doc.addFileToVFS('Roboto-Bold.ttf', robotoBold);
+      doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+      doc.addFont('Roboto-Bold.ttf', 'Roboto', 'bold');
+      doc.setFont('Roboto');
+    } catch (fontError) {
+      console.log('Erro ao carregar fontes Roboto, usando helvetica:', fontError);
+    }
 
     // Cores corporativas
     const colors = {
@@ -447,18 +457,18 @@ export default function Dashboard() {
         img.src = tecnoIsoLogo;
       });
     } catch (e) {
-      console.log('Logo nao carregada');
+      console.log('Logo não carregada');
     }
 
     // Header com título
     doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
     doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.text('PESQUISA DE SATISFACAO', pageWidth - margin, yPos + 8, { align: 'right' });
+    doc.setFont('Roboto', 'bold');
+    doc.text('PESQUISA DE SATISFAÇÃO', pageWidth - margin, yPos + 8, { align: 'right' });
     
     doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
     doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('Roboto', 'normal');
     doc.text(`Data: ${new Date(survey.created_at || '').toLocaleDateString('pt-BR')}`, pageWidth - margin, yPos + 15, { align: 'right' });
 
     yPos += 25;
@@ -478,22 +488,22 @@ export default function Dashboard() {
     
     doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
     doc.setFontSize(11);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('Roboto', 'bold');
     doc.text('DADOS DO CLIENTE', margin + 5, yPos + 8);
     
     doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
     doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('Roboto', 'normal');
     
     const col1X = margin + 5;
     const col2X = pageWidth / 2 + 5;
     
-    doc.text(`Cliente: ${normalizeText(survey.client_name)}`, col1X, yPos + 18);
-    doc.text(`Empresa: ${normalizeText(survey.company)}`, col1X, yPos + 28);
+    doc.text(`Cliente: ${survey.client_name || ''}`, col1X, yPos + 18);
+    doc.text(`Empresa: ${survey.company || ''}`, col1X, yPos + 28);
     doc.text(`E-mail: ${survey.client_email}`, col2X, yPos + 18);
     
     // Score com destaque
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('Roboto', 'bold');
     const scoreValue = survey.overall_score?.toFixed(1) || 'N/A';
     doc.text(`Nota Geral: ${scoreValue}/10`, col2X, yPos + 28);
 
@@ -504,15 +514,14 @@ export default function Dashboard() {
     doc.rect(margin, yPos, contentWidth, 10, 'F');
     doc.setTextColor(colors.white.r, colors.white.g, colors.white.b);
     doc.setFontSize(11);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('Roboto', 'bold');
     doc.text('PERGUNTAS E RESPOSTAS', margin + 5, yPos + 7);
 
     yPos += 15;
 
-    // Funcao para quebrar texto em multiplas linhas
+    // Função para quebrar texto em múltiplas linhas
     const wrapText = (text: string, maxWidth: number): string[] => {
-      const cleanText = normalizeText(text);
-      return doc.splitTextToSize(cleanText, maxWidth);
+      return doc.splitTextToSize(text || '', maxWidth);
     };
 
     // Perguntas
@@ -554,13 +563,13 @@ export default function Dashboard() {
       doc.circle(margin + 8, yPos + 8, 5, 'F');
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(9);
-      doc.setFont('helvetica', 'bold');
+      doc.setFont('Roboto', 'bold');
       doc.text(`${index + 1}`, margin + 8, yPos + 10, { align: 'center' });
       
       // Texto da pergunta
       doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
       doc.setFontSize(9);
-      doc.setFont('helvetica', 'bold');
+      doc.setFont('Roboto', 'bold');
       
       let textY = yPos + 7;
       questionLines.forEach((line: string) => {
@@ -570,7 +579,7 @@ export default function Dashboard() {
       
       // Nota
       doc.setFontSize(9);
-      doc.setFont('helvetica', 'bold');
+      doc.setFont('Roboto', 'bold');
       doc.setTextColor(circleColor.r, circleColor.g, circleColor.b);
       doc.text(getRatingLabelPDF(item.rating, item.question_text), pageWidth - margin - 5, yPos + 10, { align: 'right' });
       
@@ -579,8 +588,8 @@ export default function Dashboard() {
         const commentStartY = textY + 2;
         doc.setTextColor(100, 100, 100);
         doc.setFontSize(8);
-        doc.setFont('helvetica', 'italic');
-        doc.text('Observacao:', margin + 18, commentStartY);
+        doc.setFont('Roboto', 'normal');
+        doc.text('Observação:', margin + 18, commentStartY);
         
         let commentY = commentStartY + 4;
         commentLines.forEach((line: string) => {
@@ -610,12 +619,12 @@ export default function Dashboard() {
       
       doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
       doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
+      doc.setFont('Roboto', 'bold');
       doc.text('FEEDBACK GERAL', margin + 5, yPos + 8);
       
       doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
       doc.setFontSize(9);
-      doc.setFont('helvetica', 'normal');
+      doc.setFont('Roboto', 'normal');
       
       let feedbackY = yPos + 16;
       feedbackLines.forEach((line: string) => {
@@ -635,9 +644,10 @@ export default function Dashboard() {
       doc.line(margin, pageHeight - 15, pageWidth - margin, pageHeight - 15);
       
       doc.setFontSize(8);
+      doc.setFont('Roboto', 'normal');
       doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
-      doc.text('TecnoISO - Sistema de Gestao da Qualidade', margin, pageHeight - 8);
-      doc.text('Pag. ' + i + ' de ' + pageCount, pageWidth - margin, pageHeight - 8, { align: 'right' });
+      doc.text('TecnoISO - Sistema de Gestão da Qualidade', margin, pageHeight - 8);
+      doc.text('Pág. ' + i + ' de ' + pageCount, pageWidth - margin, pageHeight - 8, { align: 'right' });
     }
 
     // Abrir para impressão
