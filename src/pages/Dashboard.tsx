@@ -24,6 +24,7 @@ import {
 } from 'recharts';
 import { exportToExcel, exportToPDF, type ExportFilter } from "@/utils/exportUtils";
 import jsPDF from 'jspdf';
+import tecnoIsoLogo from '@/assets/tecnoiso-logo.png';
 
 interface SurveyResponse {
   id: string;
@@ -436,19 +437,26 @@ export default function Dashboard() {
       border: { r: 200, g: 200, b: 200 },    // Borda
     };
 
-    // Carregar logo
+    // Carregar logo local
     try {
-      const logoUrl = 'https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png';
       const img = new Image();
-      img.crossOrigin = 'anonymous';
-      
       await new Promise<void>((resolve) => {
         img.onload = () => {
           doc.addImage(img, 'PNG', margin, yPos, 45, 15);
           resolve();
         };
-        img.onerror = () => resolve();
-        img.src = logoUrl;
+        img.onerror = () => {
+          console.log('Erro ao carregar logo local, tentando URL externa');
+          const imgExternal = new Image();
+          imgExternal.crossOrigin = 'anonymous';
+          imgExternal.onload = () => {
+            doc.addImage(imgExternal, 'PNG', margin, yPos, 45, 15);
+            resolve();
+          };
+          imgExternal.onerror = () => resolve();
+          imgExternal.src = 'https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png';
+        };
+        img.src = tecnoIsoLogo;
       });
     } catch (e) {
       console.log('Logo nao carregada');
