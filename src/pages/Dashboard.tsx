@@ -376,18 +376,6 @@ export default function Dashboard() {
     e.stopPropagation();
     
     const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-    
-    const getRatingLabelPDF = (rating: number, questionText: string) => {
-      if (isGeneralSatisfactionQuestion(questionText)) {
-        return rating === 10 ? "Sim" : "Não";
-      }
-      const normalized = normalizeRating(rating);
-      if (normalized === 10) return "Ótimo (10)";
-      if (normalized === 8) return "Bom (8)";
-      if (normalized === 6) return "Regular (6)";
-      if (normalized === 2.5) return "Ruim (2,5)";
-      return `${rating}`;
-    };
 
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -396,9 +384,13 @@ export default function Dashboard() {
     const contentWidth = pageWidth - (margin * 2);
     let yPos = 15;
 
+    // Nome da fonte a ser usada (com fallback)
+    let fontName = 'helvetica';
+
     // Carregar e registrar fontes Roboto com suporte UTF-8
     const loadFont = async (url: string): Promise<string> => {
       const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const arrayBuffer = await response.arrayBuffer();
       const uint8Array = new Uint8Array(arrayBuffer);
       let binary = '';
@@ -418,10 +410,25 @@ export default function Dashboard() {
       doc.addFileToVFS('Roboto-Bold.ttf', robotoBold);
       doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
       doc.addFont('Roboto-Bold.ttf', 'Roboto', 'bold');
-      doc.setFont('Roboto');
+      fontName = 'Roboto';
+      doc.setFont(fontName);
     } catch (fontError) {
       console.log('Erro ao carregar fontes Roboto, usando helvetica:', fontError);
+      fontName = 'helvetica';
     }
+
+    // Função para obter label da nota (com ou sem acentos baseado na fonte)
+    const getRatingLabelPDF = (rating: number, questionText: string) => {
+      if (isGeneralSatisfactionQuestion(questionText)) {
+        return rating === 10 ? "Sim" : (fontName === 'Roboto' ? "Não" : "Nao");
+      }
+      const normalized = normalizeRating(rating);
+      if (normalized === 10) return fontName === 'Roboto' ? "Ótimo (10)" : "Otimo (10)";
+      if (normalized === 8) return "Bom (8)";
+      if (normalized === 6) return "Regular (6)";
+      if (normalized === 2.5) return "Ruim (2,5)";
+      return `${rating}`;
+    };
 
     // Cores corporativas
     const colors = {
@@ -463,12 +470,12 @@ export default function Dashboard() {
     // Header com título
     doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
     doc.setFontSize(18);
-    doc.setFont('Roboto', 'bold');
-    doc.text('PESQUISA DE SATISFAÇÃO', pageWidth - margin, yPos + 8, { align: 'right' });
+    doc.setFont(fontName, 'bold');
+    doc.text(fontName === 'Roboto' ? 'PESQUISA DE SATISFAÇÃO' : 'PESQUISA DE SATISFACAO', pageWidth - margin, yPos + 8, { align: 'right' });
     
     doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
     doc.setFontSize(10);
-    doc.setFont('Roboto', 'normal');
+    doc.setFont(fontName, 'normal');
     doc.text(`Data: ${new Date(survey.created_at || '').toLocaleDateString('pt-BR')}`, pageWidth - margin, yPos + 15, { align: 'right' });
 
     yPos += 25;
@@ -488,12 +495,12 @@ export default function Dashboard() {
     
     doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
     doc.setFontSize(11);
-    doc.setFont('Roboto', 'bold');
+    doc.setFont(fontName, 'bold');
     doc.text('DADOS DO CLIENTE', margin + 5, yPos + 8);
     
     doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
     doc.setFontSize(10);
-    doc.setFont('Roboto', 'normal');
+    doc.setFont(fontName, 'normal');
     
     const col1X = margin + 5;
     const col2X = pageWidth / 2 + 5;
@@ -503,7 +510,7 @@ export default function Dashboard() {
     doc.text(`E-mail: ${survey.client_email}`, col2X, yPos + 18);
     
     // Score com destaque
-    doc.setFont('Roboto', 'bold');
+    doc.setFont(fontName, 'bold');
     const scoreValue = survey.overall_score?.toFixed(1) || 'N/A';
     doc.text(`Nota Geral: ${scoreValue}/10`, col2X, yPos + 28);
 
@@ -514,7 +521,7 @@ export default function Dashboard() {
     doc.rect(margin, yPos, contentWidth, 10, 'F');
     doc.setTextColor(colors.white.r, colors.white.g, colors.white.b);
     doc.setFontSize(11);
-    doc.setFont('Roboto', 'bold');
+    doc.setFont(fontName, 'bold');
     doc.text('PERGUNTAS E RESPOSTAS', margin + 5, yPos + 7);
 
     yPos += 15;
@@ -563,13 +570,13 @@ export default function Dashboard() {
       doc.circle(margin + 8, yPos + 8, 5, 'F');
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(9);
-      doc.setFont('Roboto', 'bold');
+      doc.setFont(fontName, 'bold');
       doc.text(`${index + 1}`, margin + 8, yPos + 10, { align: 'center' });
       
       // Texto da pergunta
       doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
       doc.setFontSize(9);
-      doc.setFont('Roboto', 'bold');
+      doc.setFont(fontName, 'bold');
       
       let textY = yPos + 7;
       questionLines.forEach((line: string) => {
@@ -579,7 +586,7 @@ export default function Dashboard() {
       
       // Nota
       doc.setFontSize(9);
-      doc.setFont('Roboto', 'bold');
+      doc.setFont(fontName, 'bold');
       doc.setTextColor(circleColor.r, circleColor.g, circleColor.b);
       doc.text(getRatingLabelPDF(item.rating, item.question_text), pageWidth - margin - 5, yPos + 10, { align: 'right' });
       
@@ -588,8 +595,8 @@ export default function Dashboard() {
         const commentStartY = textY + 2;
         doc.setTextColor(100, 100, 100);
         doc.setFontSize(8);
-        doc.setFont('Roboto', 'normal');
-        doc.text('Observação:', margin + 18, commentStartY);
+        doc.setFont(fontName, 'normal');
+        doc.text(fontName === 'Roboto' ? 'Observação:' : 'Observacao:', margin + 18, commentStartY);
         
         let commentY = commentStartY + 4;
         commentLines.forEach((line: string) => {
@@ -619,12 +626,12 @@ export default function Dashboard() {
       
       doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
       doc.setFontSize(10);
-      doc.setFont('Roboto', 'bold');
+      doc.setFont(fontName, 'bold');
       doc.text('FEEDBACK GERAL', margin + 5, yPos + 8);
       
       doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
       doc.setFontSize(9);
-      doc.setFont('Roboto', 'normal');
+      doc.setFont(fontName, 'normal');
       
       let feedbackY = yPos + 16;
       feedbackLines.forEach((line: string) => {
@@ -644,10 +651,10 @@ export default function Dashboard() {
       doc.line(margin, pageHeight - 15, pageWidth - margin, pageHeight - 15);
       
       doc.setFontSize(8);
-      doc.setFont('Roboto', 'normal');
+      doc.setFont(fontName, 'normal');
       doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
-      doc.text('TecnoISO - Sistema de Gestão da Qualidade', margin, pageHeight - 8);
-      doc.text('Pág. ' + i + ' de ' + pageCount, pageWidth - margin, pageHeight - 8, { align: 'right' });
+      doc.text(fontName === 'Roboto' ? 'TecnoISO - Sistema de Gestão da Qualidade' : 'TecnoISO - Sistema de Gestao da Qualidade', margin, pageHeight - 8);
+      doc.text(fontName === 'Roboto' ? 'Pág. ' + i + ' de ' + pageCount : 'Pag. ' + i + ' de ' + pageCount, pageWidth - margin, pageHeight - 8, { align: 'right' });
     }
 
     // Abrir para impressão
