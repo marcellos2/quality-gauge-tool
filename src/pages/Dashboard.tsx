@@ -371,171 +371,285 @@ export default function Dashboard() {
     navigate("/auth");
   };
 
-  const handlePrintSurvey = (survey: SurveyResponse, e: React.MouseEvent) => {
+  const handlePrintSurvey = async (survey: SurveyResponse, e: React.MouseEvent) => {
     e.stopPropagation();
     
     const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
     
-    const getRatingLabel = (rating: number, questionText: string) => {
+    const getRatingLabelPDF = (rating: number, questionText: string) => {
       if (isGeneralSatisfactionQuestion(questionText)) {
-        return rating === 10 ? "Sim" : "Não";
+        return rating === 10 ? "Sim" : "Nao";
       }
       const normalized = normalizeRating(rating);
-      if (normalized === 10) return "Ótimo (10)";
+      if (normalized === 10) return "Otimo (10)";
       if (normalized === 8) return "Bom (8)";
       if (normalized === 6) return "Regular (6)";
       if (normalized === 2.5) return "Ruim (2.5)";
       return `${rating}`;
     };
 
+    // Função para remover acentos e caracteres especiais
+    const removeAccents = (str: string) => {
+      return str
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\x00-\x7F]/g, (char) => {
+          const map: { [key: string]: string } = {
+            'ç': 'c', 'Ç': 'C',
+            'ã': 'a', 'Ã': 'A',
+            'õ': 'o', 'Õ': 'O',
+            'á': 'a', 'Á': 'A',
+            'à': 'a', 'À': 'A',
+            'â': 'a', 'Â': 'A',
+            'é': 'e', 'É': 'E',
+            'ê': 'e', 'Ê': 'E',
+            'í': 'i', 'Í': 'I',
+            'ó': 'o', 'Ó': 'O',
+            'ô': 'o', 'Ô': 'O',
+            'ú': 'u', 'Ú': 'U',
+            'ü': 'u', 'Ü': 'U',
+            '\u2013': '-', '\u2014': '-',
+            '\u201c': '"', '\u201d': '"',
+            '\u2018': "'", '\u2019': "'",
+            '\u2026': '...',
+          };
+          return map[char] || '';
+        });
+    };
+
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
-    const margin = 20;
-    let yPos = 20;
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 15;
+    const contentWidth = pageWidth - (margin * 2);
+    let yPos = 15;
 
-    // Header
-    doc.setFillColor(229, 57, 53);
-    doc.rect(0, 0, pageWidth, 40, 'F');
-    
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(20);
+    // Cores corporativas
+    const colors = {
+      primary: { r: 0, g: 82, b: 155 },      // Azul TecnoISO
+      secondary: { r: 51, g: 51, b: 51 },    // Cinza escuro
+      light: { r: 245, g: 247, b: 250 },     // Cinza claro
+      white: { r: 255, g: 255, b: 255 },
+      success: { r: 46, g: 125, b: 50 },     // Verde
+      warning: { r: 245, g: 124, b: 0 },     // Laranja
+      danger: { r: 211, g: 47, b: 47 },      // Vermelho
+      border: { r: 200, g: 200, b: 200 },    // Borda
+    };
+
+    // Carregar logo
+    try {
+      const logoUrl = 'https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png';
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      
+      await new Promise<void>((resolve) => {
+        img.onload = () => {
+          doc.addImage(img, 'PNG', margin, yPos, 45, 15);
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = logoUrl;
+      });
+    } catch (e) {
+      console.log('Logo nao carregada');
+    }
+
+    // Header com título
+    doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
+    doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
-    doc.text('PESQUISA DE SATISFAÇÃO', pageWidth / 2, 18, { align: 'center' });
+    doc.text('PESQUISA DE SATISFACAO', pageWidth - margin, yPos + 8, { align: 'right' });
     
-    doc.setFontSize(12);
+    doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text('TecnoISO - Sistema de Qualidade', pageWidth / 2, 28, { align: 'center' });
-    doc.text(`Data: ${new Date(survey.created_at).toLocaleDateString('pt-BR')}`, pageWidth / 2, 35, { align: 'center' });
+    doc.text(`Data: ${new Date(survey.created_at || '').toLocaleDateString('pt-BR')}`, pageWidth - margin, yPos + 15, { align: 'right' });
 
-    yPos = 55;
+    yPos += 25;
 
-    // Client Info Box
-    doc.setFillColor(245, 245, 245);
-    doc.roundedRect(margin, yPos, pageWidth - (margin * 2), 45, 3, 3, 'F');
+    // Linha separadora
+    doc.setDrawColor(colors.primary.r, colors.primary.g, colors.primary.b);
+    doc.setLineWidth(0.8);
+    doc.line(margin, yPos, pageWidth - margin, yPos);
+
+    yPos += 10;
+
+    // Box de informações do cliente
+    doc.setFillColor(colors.light.r, colors.light.g, colors.light.b);
+    doc.setDrawColor(colors.border.r, colors.border.g, colors.border.b);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, yPos, contentWidth, 35, 2, 2, 'FD');
     
-    doc.setTextColor(51, 51, 51);
-    doc.setFontSize(14);
-    doc.setFont('helvetica', 'bold');
-    doc.text('INFORMAÇÕES DO CLIENTE', margin + 10, yPos + 12);
-    
+    doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
     doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.text('DADOS DO CLIENTE', margin + 5, yPos + 8);
+    
+    doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Cliente: ${survey.client_name}`, margin + 10, yPos + 24);
-    doc.text(`Empresa: ${survey.company}`, margin + 10, yPos + 34);
-    doc.text(`E-mail: ${survey.client_email}`, pageWidth / 2, yPos + 24);
-    doc.text(`Score: ${survey.overall_score?.toFixed(1) || 'N/A'}/10`, pageWidth / 2, yPos + 34);
+    
+    const col1X = margin + 5;
+    const col2X = pageWidth / 2 + 5;
+    
+    doc.text(`Cliente: ${removeAccents(survey.client_name)}`, col1X, yPos + 18);
+    doc.text(`Empresa: ${removeAccents(survey.company)}`, col1X, yPos + 28);
+    doc.text(`E-mail: ${survey.client_email}`, col2X, yPos + 18);
+    
+    // Score com destaque
+    doc.setFont('helvetica', 'bold');
+    const scoreValue = survey.overall_score?.toFixed(1) || 'N/A';
+    doc.text(`Nota Geral: ${scoreValue}/10`, col2X, yPos + 28);
 
-    yPos += 60;
+    yPos += 45;
 
-    // Questions Section
-    doc.setFillColor(229, 57, 53);
-    doc.rect(margin, yPos, pageWidth - (margin * 2), 10, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(12);
+    // Título da seção de perguntas
+    doc.setFillColor(colors.primary.r, colors.primary.g, colors.primary.b);
+    doc.rect(margin, yPos, contentWidth, 10, 'F');
+    doc.setTextColor(colors.white.r, colors.white.g, colors.white.b);
+    doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
     doc.text('PERGUNTAS E RESPOSTAS', margin + 5, yPos + 7);
 
-    yPos += 18;
+    yPos += 15;
 
-    // Questions
+    // Função para quebrar texto em múltiplas linhas
+    const wrapText = (text: string, maxWidth: number): string[] => {
+      const cleanText = removeAccents(text);
+      return doc.splitTextToSize(cleanText, maxWidth);
+    };
+
+    // Perguntas
     surveyItemsList.forEach((item, index) => {
-      if (yPos > 260) {
+      const normalized = normalizeRating(item.rating);
+      const isCritical = normalized === 2.5 && !isGeneralSatisfactionQuestion(item.question_text);
+      const isRegular = normalized === 6 && !isGeneralSatisfactionQuestion(item.question_text);
+      const isGood = normalized === 8;
+      
+      // Calcular altura necessária
+      const questionLines = wrapText(item.question_text, contentWidth - 50);
+      const commentLines = item.comment ? wrapText(item.comment, contentWidth - 25) : [];
+      const questionHeight = questionLines.length * 5;
+      const commentHeight = commentLines.length > 0 ? (commentLines.length * 4.5) + 8 : 0;
+      const boxHeight = Math.max(20, questionHeight + commentHeight + 12);
+      
+      // Verificar quebra de página
+      if (yPos + boxHeight > pageHeight - 25) {
         doc.addPage();
         yPos = 20;
       }
 
-      const normalized = normalizeRating(item.rating);
-      const isCritical = normalized === 2.5 && !isGeneralSatisfactionQuestion(item.question_text);
-      const isRegular = normalized === 6 && !isGeneralSatisfactionQuestion(item.question_text);
-      
-      // Question background
+      // Cor de fundo baseada na nota
       if (isCritical) {
         doc.setFillColor(255, 235, 238);
       } else if (isRegular) {
-        doc.setFillColor(255, 243, 224);
+        doc.setFillColor(255, 248, 225);
       } else {
         doc.setFillColor(232, 245, 233);
       }
       
-      const boxHeight = item.comment ? 35 : 22;
-      doc.roundedRect(margin, yPos, pageWidth - (margin * 2), boxHeight, 2, 2, 'F');
+      doc.setDrawColor(colors.border.r, colors.border.g, colors.border.b);
+      doc.setLineWidth(0.2);
+      doc.roundedRect(margin, yPos, contentWidth, boxHeight, 2, 2, 'FD');
       
-      // Question number
-      doc.setFillColor(isCritical ? 229 : isRegular ? 255 : 76, isCritical ? 57 : isRegular ? 152 : 175, isCritical ? 53 : isRegular ? 0 : 80);
+      // Número da pergunta
+      const circleColor = isCritical ? colors.danger : isRegular ? colors.warning : colors.success;
+      doc.setFillColor(circleColor.r, circleColor.g, circleColor.b);
       doc.circle(margin + 8, yPos + 8, 5, 'F');
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(9);
       doc.setFont('helvetica', 'bold');
       doc.text(`${index + 1}`, margin + 8, yPos + 10, { align: 'center' });
       
-      // Question text
-      doc.setTextColor(51, 51, 51);
-      doc.setFontSize(10);
+      // Texto da pergunta
+      doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
+      doc.setFontSize(9);
       doc.setFont('helvetica', 'bold');
-      const questionText = item.question_text.length > 70 ? item.question_text.substring(0, 67) + '...' : item.question_text;
-      doc.text(questionText, margin + 18, yPos + 10);
       
-      // Rating
-      doc.setFontSize(10);
+      let textY = yPos + 7;
+      questionLines.forEach((line: string) => {
+        doc.text(line, margin + 18, textY);
+        textY += 4.5;
+      });
+      
+      // Nota
+      doc.setFontSize(9);
       doc.setFont('helvetica', 'bold');
-      doc.setTextColor(isCritical ? 229 : isRegular ? 255 : 76, isCritical ? 57 : isRegular ? 152 : 175, isCritical ? 53 : isRegular ? 0 : 80);
-      doc.text(getRatingLabel(item.rating, item.question_text), pageWidth - margin - 5, yPos + 10, { align: 'right' });
+      doc.setTextColor(circleColor.r, circleColor.g, circleColor.b);
+      doc.text(getRatingLabelPDF(item.rating, item.question_text), pageWidth - margin - 5, yPos + 10, { align: 'right' });
       
-      // Comment if exists
-      if (item.comment) {
-        doc.setTextColor(102, 102, 102);
-        doc.setFontSize(9);
+      // Comentário
+      if (item.comment && commentLines.length > 0) {
+        const commentStartY = textY + 2;
+        doc.setTextColor(100, 100, 100);
+        doc.setFontSize(8);
         doc.setFont('helvetica', 'italic');
-        const commentText = item.comment.length > 90 ? item.comment.substring(0, 87) + '...' : item.comment;
-        doc.text(`💬 ${commentText}`, margin + 18, yPos + 22);
+        doc.text('Comentario:', margin + 18, commentStartY);
+        
+        let commentY = commentStartY + 4;
+        commentLines.forEach((line: string) => {
+          doc.text(line, margin + 18, commentY);
+          commentY += 4;
+        });
       }
       
-      yPos += boxHeight + 5;
+      yPos += boxHeight + 4;
     });
 
-    // General Feedback
+    // Feedback geral
     if (survey.general_feedback) {
-      if (yPos > 240) {
+      const feedbackLines = wrapText(survey.general_feedback, contentWidth - 15);
+      const feedbackHeight = Math.max(25, (feedbackLines.length * 4.5) + 18);
+      
+      if (yPos + feedbackHeight > pageHeight - 25) {
         doc.addPage();
         yPos = 20;
       }
       
       yPos += 5;
-      doc.setFillColor(232, 234, 246);
-      doc.roundedRect(margin, yPos, pageWidth - (margin * 2), 30, 3, 3, 'F');
+      doc.setFillColor(colors.light.r, colors.light.g, colors.light.b);
+      doc.setDrawColor(colors.primary.r, colors.primary.g, colors.primary.b);
+      doc.setLineWidth(0.5);
+      doc.roundedRect(margin, yPos, contentWidth, feedbackHeight, 2, 2, 'FD');
       
-      doc.setTextColor(51, 51, 51);
-      doc.setFontSize(11);
-      doc.setFont('helvetica', 'bold');
-      doc.text('FEEDBACK GERAL:', margin + 5, yPos + 10);
-      
+      doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
       doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      doc.text('FEEDBACK GERAL', margin + 5, yPos + 8);
+      
+      doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
+      doc.setFontSize(9);
       doc.setFont('helvetica', 'normal');
-      const feedbackLines = doc.splitTextToSize(survey.general_feedback, pageWidth - margin * 2 - 10);
-      doc.text(feedbackLines.slice(0, 2), margin + 5, yPos + 20);
+      
+      let feedbackY = yPos + 16;
+      feedbackLines.forEach((line: string) => {
+        doc.text(line, margin + 5, feedbackY);
+        feedbackY += 4.5;
+      });
     }
 
-    // Footer
+    // Rodapé em todas as páginas
     const pageCount = doc.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i);
+      
+      // Linha do rodapé
+      doc.setDrawColor(colors.border.r, colors.border.g, colors.border.b);
+      doc.setLineWidth(0.3);
+      doc.line(margin, pageHeight - 15, pageWidth - margin, pageHeight - 15);
+      
       doc.setFontSize(8);
-      doc.setTextColor(150, 150, 150);
-      doc.text(`Página ${i} de ${pageCount}`, pageWidth / 2, doc.internal.pageSize.getHeight() - 10, { align: 'center' });
-      doc.text('TecnoISO - Sistema de Qualidade', margin, doc.internal.pageSize.getHeight() - 10);
+      doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
+      doc.text('TecnoISO - Sistema de Gestao da Qualidade', margin, pageHeight - 8);
+      doc.text(`Pagina ${i} de ${pageCount}`, pageWidth - margin, pageHeight - 8, { align: 'right' });
     }
 
-    // Open print dialog
+    // Abrir para impressão
     const pdfBlob = doc.output('blob');
     const pdfUrl = URL.createObjectURL(pdfBlob);
-    const printWindow = window.open(pdfUrl, '_blank');
-    if (printWindow) {
-      printWindow.onload = () => {
-        printWindow.print();
-      };
-    }
+    window.open(pdfUrl, '_blank');
     
-    toast.success("PDF gerado para impressão!");
+    toast.success("PDF gerado com sucesso!");
   };
 
 
