@@ -16,7 +16,7 @@ import {
   Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User, 
   FileSpreadsheet, FileDown, Search, Filter, Trash2, Users, Target,
   PieChart as PieChartIcon, Activity, Bell, AlertTriangle, Eye, Volume2, VolumeX,
-  FolderOpen
+  FolderOpen, Printer
 } from "lucide-react";
 import { 
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, 
@@ -436,6 +436,173 @@ export default function Dashboard() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     navigate("/auth");
+  };
+
+  const handlePrintSurvey = (survey: SurveyResponse, e: React.MouseEvent) => {
+    e.stopPropagation();
+    
+    const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
+    
+    const getRatingLabel = (rating: number, questionText: string) => {
+      if (isGeneralSatisfactionQuestion(questionText)) {
+        return rating === 10 ? "Sim" : "Não";
+      }
+      const normalized = normalizeRating(rating);
+      if (normalized === 10) return "Ótimo (10)";
+      if (normalized === 8) return "Bom (8)";
+      if (normalized === 6) return "Regular (6)";
+      if (normalized === 2.5) return "Ruim (2.5)";
+      return `${rating}`;
+    };
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 20;
+    let yPos = 20;
+
+    // Header
+    doc.setFillColor(229, 57, 53);
+    doc.rect(0, 0, pageWidth, 40, 'F');
+    
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(20);
+    doc.setFont('helvetica', 'bold');
+    doc.text('PESQUISA DE SATISFAÇÃO', pageWidth / 2, 18, { align: 'center' });
+    
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'normal');
+    doc.text('TecnoISO - Sistema de Qualidade', pageWidth / 2, 28, { align: 'center' });
+    doc.text(`Data: ${new Date(survey.created_at).toLocaleDateString('pt-BR')}`, pageWidth / 2, 35, { align: 'center' });
+
+    yPos = 55;
+
+    // Client Info Box
+    doc.setFillColor(245, 245, 245);
+    doc.roundedRect(margin, yPos, pageWidth - (margin * 2), 45, 3, 3, 'F');
+    
+    doc.setTextColor(51, 51, 51);
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text('INFORMAÇÕES DO CLIENTE', margin + 10, yPos + 12);
+    
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Cliente: ${survey.client_name}`, margin + 10, yPos + 24);
+    doc.text(`Empresa: ${survey.company}`, margin + 10, yPos + 34);
+    doc.text(`E-mail: ${survey.client_email}`, pageWidth / 2, yPos + 24);
+    doc.text(`Score: ${survey.overall_score?.toFixed(1) || 'N/A'}/10`, pageWidth / 2, yPos + 34);
+
+    yPos += 60;
+
+    // Questions Section
+    doc.setFillColor(229, 57, 53);
+    doc.rect(margin, yPos, pageWidth - (margin * 2), 10, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('PERGUNTAS E RESPOSTAS', margin + 5, yPos + 7);
+
+    yPos += 18;
+
+    // Questions
+    surveyItemsList.forEach((item, index) => {
+      if (yPos > 260) {
+        doc.addPage();
+        yPos = 20;
+      }
+
+      const normalized = normalizeRating(item.rating);
+      const isCritical = normalized === 2.5 && !isGeneralSatisfactionQuestion(item.question_text);
+      const isRegular = normalized === 6 && !isGeneralSatisfactionQuestion(item.question_text);
+      
+      // Question background
+      if (isCritical) {
+        doc.setFillColor(255, 235, 238);
+      } else if (isRegular) {
+        doc.setFillColor(255, 243, 224);
+      } else {
+        doc.setFillColor(232, 245, 233);
+      }
+      
+      const boxHeight = item.comment ? 35 : 22;
+      doc.roundedRect(margin, yPos, pageWidth - (margin * 2), boxHeight, 2, 2, 'F');
+      
+      // Question number
+      doc.setFillColor(isCritical ? 229 : isRegular ? 255 : 76, isCritical ? 57 : isRegular ? 152 : 175, isCritical ? 53 : isRegular ? 0 : 80);
+      doc.circle(margin + 8, yPos + 8, 5, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`${index + 1}`, margin + 8, yPos + 10, { align: 'center' });
+      
+      // Question text
+      doc.setTextColor(51, 51, 51);
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      const questionText = item.question_text.length > 70 ? item.question_text.substring(0, 67) + '...' : item.question_text;
+      doc.text(questionText, margin + 18, yPos + 10);
+      
+      // Rating
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(isCritical ? 229 : isRegular ? 255 : 76, isCritical ? 57 : isRegular ? 152 : 175, isCritical ? 53 : isRegular ? 0 : 80);
+      doc.text(getRatingLabel(item.rating, item.question_text), pageWidth - margin - 5, yPos + 10, { align: 'right' });
+      
+      // Comment if exists
+      if (item.comment) {
+        doc.setTextColor(102, 102, 102);
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'italic');
+        const commentText = item.comment.length > 90 ? item.comment.substring(0, 87) + '...' : item.comment;
+        doc.text(`💬 ${commentText}`, margin + 18, yPos + 22);
+      }
+      
+      yPos += boxHeight + 5;
+    });
+
+    // General Feedback
+    if (survey.general_feedback) {
+      if (yPos > 240) {
+        doc.addPage();
+        yPos = 20;
+      }
+      
+      yPos += 5;
+      doc.setFillColor(232, 234, 246);
+      doc.roundedRect(margin, yPos, pageWidth - (margin * 2), 30, 3, 3, 'F');
+      
+      doc.setTextColor(51, 51, 51);
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.text('FEEDBACK GERAL:', margin + 5, yPos + 10);
+      
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      const feedbackLines = doc.splitTextToSize(survey.general_feedback, pageWidth - margin * 2 - 10);
+      doc.text(feedbackLines.slice(0, 2), margin + 5, yPos + 20);
+    }
+
+    // Footer
+    const pageCount = doc.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFontSize(8);
+      doc.setTextColor(150, 150, 150);
+      doc.text(`Página ${i} de ${pageCount}`, pageWidth / 2, doc.internal.pageSize.getHeight() - 10, { align: 'center' });
+      doc.text('TecnoISO - Sistema de Qualidade', margin, doc.internal.pageSize.getHeight() - 10);
+    }
+
+    // Open print dialog
+    const pdfBlob = doc.output('blob');
+    const pdfUrl = URL.createObjectURL(pdfBlob);
+    const printWindow = window.open(pdfUrl, '_blank');
+    if (printWindow) {
+      printWindow.onload = () => {
+        printWindow.print();
+      };
+    }
+    
+    toast.success("PDF gerado para impressão!");
   };
 
   const dismissNotification = (notificationId: string) => {
@@ -1146,17 +1313,29 @@ export default function Dashboard() {
                                   </div>
                                 </div>
 
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl opacity-0 group-hover:opacity-100 transition-all"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSurveyToDelete(survey);
-                                  }}
-                                >
-                                  <Trash2 className="h-5 w-5" />
-                                </Button>
+                                <div className="flex gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-xl opacity-0 group-hover:opacity-100 transition-all"
+                                    onClick={(e) => handlePrintSurvey(survey, e)}
+                                    title="Imprimir pesquisa"
+                                  >
+                                    <Printer className="h-5 w-5" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl opacity-0 group-hover:opacity-100 transition-all"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSurveyToDelete(survey);
+                                    }}
+                                    title="Excluir pesquisa"
+                                  >
+                                    <Trash2 className="h-5 w-5" />
+                                  </Button>
+                                </div>
                               </div>
                             </div>
                           </div>
