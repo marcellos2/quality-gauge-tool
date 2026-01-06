@@ -466,7 +466,7 @@ export default function Dashboard() {
     doc.setTextColor(colors.primary.r, colors.primary.g, colors.primary.b);
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
-    doc.text('PESQUISA DE SATISFACAO', pageWidth - margin, yPos + 8, { align: 'right' });
+    doc.text('PESQUISA DE SATISFACÃO', pageWidth - margin, yPos + 8, { align: 'right' });
     
     doc.setTextColor(colors.secondary.r, colors.secondary.g, colors.secondary.b);
     doc.setFontSize(10);
