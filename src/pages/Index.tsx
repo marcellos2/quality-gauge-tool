@@ -2,6 +2,13 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import gsap from "gsap";
+import {
+  ArrowRight,
+  BarChart3,
+  Handshake,
+  MessageCircle,
+  ShieldCheck,
+} from "lucide-react";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -40,55 +47,52 @@ const Index = () => {
   }, []);
 
   return (
-    <div className="min-h-screen relative overflow-hidden">
-      {/* Video Background */}
-      <div className="absolute inset-0 z-0">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="w-full h-full object-cover"
-        >
-          <source
-            src="https://res.cloudinary.com/dvqhv29io/video/upload/v1/video_1_rnnccy.mp4"
-            type="video/mp4"
-          />
-        </video>
-        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/70" />
+    <main className="relative min-h-screen overflow-hidden bg-white">
+      {/* Image Background */}
+      <div aria-hidden="true" className="absolute inset-0">
+        <img
+          src="/Pesquisa%20de%20Satisfa%C3%A7%C3%A3o%20com%20Check%20Vermelho.png"
+          alt=""
+          className="h-full w-full object-cover object-center"
+        />
       </div>
 
-      {/* Login Button */}
-      <div className="absolute top-6 right-6 z-20">
-        <Button
-          variant="ghost"
-          onClick={() => navigate("/auth")}
-          className="bg-white/10 backdrop-blur-sm text-white hover:bg-white/20 border border-white/20"
-        >
-          Entrar
-        </Button>
-      </div>
+      <Button
+        variant="outline"
+        onClick={() => navigate("/auth")}
+        className="absolute right-6 top-6 z-20 rounded-full border-white/70 bg-white/85 px-6 text-gray-900 shadow-sm backdrop-blur-md hover:bg-white sm:right-10 sm:top-8"
+      >
+        Entrar
+      </Button>
 
-      {/* Content */}
-      <div className="relative z-10 flex flex-col items-center justify-center min-h-screen p-4 text-center">
-        <div className="max-w-3xl space-y-8">
-          <img
-            ref={logoRef}
-            src="https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png"
-            alt="Tecnoiso Logo"
-            className="w-64 mx-auto mb-8"
-          />
-          
+      <div className="relative z-10 flex min-h-screen items-center px-6 py-12 sm:px-10 lg:px-16 xl:px-24">
+        <div className="w-full max-w-[760px]">
+          <div className="mb-12 flex items-center gap-4 sm:mb-16">
+            <span aria-hidden="true" className="h-14 w-1 bg-red-600" />
+            <img
+              ref={logoRef}
+              src="/tecnoiso-logo-email.png"
+              alt="TecnoISO"
+              className="w-52 sm:w-64"
+            />
+          </div>
+
+          <div className="mb-4 inline-flex items-center gap-3 rounded-full bg-red-100/90 px-5 py-3 text-sm font-semibold text-gray-900 sm:text-base">
+            <MessageCircle aria-hidden="true" className="h-6 w-6 text-red-600" />
+            <span>Sua opinião importa!</span>
+          </div>
+
           <h1
             ref={titleRef}
-            className="text-4xl md:text-6xl font-bold text-white mb-4"
+            className="mb-5 text-5xl font-black leading-[0.98] tracking-tight text-gray-950 sm:text-6xl md:text-7xl xl:text-8xl"
           >
-            Pesquisa de Satisfação 
+            <span className="block">Pesquisa de</span>
+            <span className="block text-red-600">Satisfação</span>
           </h1>
-          
+
           <p
             ref={subtitleRef}
-            className="text-lg md:text-xl text-white/90 mb-12 max-w-2xl mx-auto"
+            className="mb-8 max-w-[620px] text-lg font-medium leading-snug text-gray-700 sm:text-xl md:text-2xl"
           >
             Sua opinião é fundamental para melhorarmos continuamente nossos serviços
           </p>
@@ -97,13 +101,29 @@ const Index = () => {
             ref={buttonRef}
             size="lg"
             onClick={() => navigate("/survey")}
-            className="text-lg px-12 py-7 bg-primary hover:bg-primary/90 text-white shadow-2xl font-semibold"
+            className="h-16 rounded-full bg-red-600 px-9 text-lg font-semibold text-white shadow-lg shadow-red-900/20 hover:bg-red-700 sm:px-12"
           >
             Iniciar Pesquisa
+            <ArrowRight aria-hidden="true" className="ml-3 h-6 w-6" />
           </Button>
+
+          <div className="mt-10 grid max-w-[720px] grid-cols-3">
+            <div className="flex flex-col items-center px-2 text-center text-sm font-medium leading-snug text-gray-700 sm:px-5 sm:text-base">
+              <ShieldCheck aria-hidden="true" className="mb-2 h-10 w-10 text-red-600" />
+              <span>Seus dados<br />estão seguros</span>
+            </div>
+            <div className="flex flex-col items-center border-x border-gray-400/70 px-2 text-center text-sm font-medium leading-snug text-gray-700 sm:px-5 sm:text-base">
+              <BarChart3 aria-hidden="true" className="mb-2 h-10 w-10 text-red-600" />
+              <span>Sua opinião<br />nos fortalece</span>
+            </div>
+            <div className="flex flex-col items-center px-2 text-center text-sm font-medium leading-snug text-gray-700 sm:px-5 sm:text-base">
+              <Handshake aria-hidden="true" className="mb-2 h-10 w-10 text-red-600" />
+              <span>Juntos, entregamos<br />sempre mais</span>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

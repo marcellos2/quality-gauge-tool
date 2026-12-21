@@ -6,7 +6,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BarChart3,
+  Building2,
+  Handshake,
+  Mail,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import gsap from "gsap";
 import tecnoIsoLogo from "@/assets/tecnoiso-logo.png";
 import apaixonadoGif from "@/assets/apaixonado.gif";
@@ -352,89 +361,124 @@ export default function Survey() {
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-background">
-      <div className="absolute inset-0 z-0">
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="w-full h-full object-cover opacity-90"
-        >
-          <source
-            src="https://res.cloudinary.com/dvqhv29io/video/upload/v1/video_1_rnnccy.mp4"
-            type="video/mp4"
-          />
-        </video>
-        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/70" />
+      <div aria-hidden="true" className="absolute inset-0 z-0">
+        <img
+          src="/Pesquisa%20de%20Satisfa%C3%A7%C3%A3o%20com%20Check%20Vermelho.png"
+          alt=""
+          className="h-full w-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-white/20" />
       </div>
 
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
         <div
           ref={cardRef}
-          className="w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl p-4 sm:p-8 border border-gray-200"
+          className={`w-full rounded-3xl border border-white/80 bg-white/85 shadow-2xl backdrop-blur-md ${
+            step === 0
+              ? "max-w-6xl p-2 sm:p-4"
+              : "max-w-2xl rounded-2xl border-gray-200 bg-white/95 p-4 sm:p-8"
+          }`}
         >
           {step === 0 ? (
-            <>
-              <div className="flex flex-col items-center mb-6">
-                <img 
-                  src={tecnoIsoLogo} 
-                  alt="Tecnoiso Logo" 
-                  className="h-10 sm:h-10 mb-4"
+            <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+              <section className="flex flex-col justify-center px-5 py-7 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
+                <img
+                  src={tecnoIsoLogo}
+                  alt="TecnoISO"
+                  className="mb-8 h-9 w-fit object-contain"
                 />
-                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 text-center">
-                  Pesquisa de Satisfação
+
+                <h1 className="mb-4 text-4xl font-extrabold leading-[1.02] tracking-tight text-gray-950 sm:text-5xl">
+                  Pesquisa de
+                  <span className="block text-red-600">Satisfação</span>
                 </h1>
-              </div>
-              <p className="text-gray-700 mb-8 text-center text-sm sm:text-base">
-                Por favor, preencha seus dados para começar
-              </p>
 
-              <form onSubmit={handleClientInfoSubmit} className="space-y-6">
-                <div>
-                  <Label htmlFor="name" className="text-gray-900 font-medium">Nome</Label>
-                  <Input
-                    id="name"
-                    value={clientInfo.name}
-                    onChange={(e) =>
-                      setClientInfo({ ...clientInfo, name: e.target.value })
-                    }
-                    required
-                    placeholder="Seu nome"
-                  />
+                <p className="max-w-xl text-sm font-medium leading-relaxed text-gray-700 sm:text-base">
+                  Sua opinião é fundamental para melhorarmos continuamente nossos serviços.
+                </p>
+
+                <div className="mt-8 grid max-w-xl grid-cols-3">
+                  <div className="flex flex-col items-center px-2 text-center text-xs font-medium leading-snug text-gray-800 sm:text-sm">
+                    <BarChart3 aria-hidden="true" className="mb-2 h-7 w-7 text-red-600" />
+                    <span>Nos ajuda<br />a evoluir</span>
+                  </div>
+                  <div className="flex flex-col items-center border-x border-gray-300 px-2 text-center text-xs font-medium leading-snug text-gray-800 sm:text-sm">
+                    <ShieldCheck aria-hidden="true" className="mb-2 h-7 w-7 text-red-600" />
+                    <span>Melhora nossos<br />serviços</span>
+                  </div>
+                  <div className="flex flex-col items-center px-2 text-center text-xs font-medium leading-snug text-gray-800 sm:text-sm">
+                    <Handshake aria-hidden="true" className="mb-2 h-7 w-7 text-red-600" />
+                    <span>Construímos<br />juntos</span>
+                  </div>
+                </div>
+              </section>
+
+              <form
+                onSubmit={handleClientInfoSubmit}
+                className="flex flex-col justify-center gap-4 rounded-2xl bg-white/95 p-5 shadow-lg sm:gap-5 sm:p-7 lg:m-3 lg:p-8"
+              >
+                <div className="grid grid-cols-[24px_minmax(0,1fr)] items-center gap-3">
+                  <UserRound aria-hidden="true" className="h-5 w-5 text-gray-800" />
+                  <div className="space-y-1">
+                    <Label htmlFor="name" className="font-semibold text-gray-900">Nome</Label>
+                    <Input
+                      id="name"
+                      value={clientInfo.name}
+                      onChange={(e) =>
+                        setClientInfo({ ...clientInfo, name: e.target.value })
+                      }
+                      required
+                      placeholder="Seu nome"
+                      className="h-11 rounded-lg border-gray-200"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <Label htmlFor="email" className="text-gray-900 font-medium">E-mail</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={clientInfo.email}
-                    onChange={(e) =>
-                      setClientInfo({ ...clientInfo, email: e.target.value })
-                    }
-                    required
-                    placeholder="seu@email.com"
-                  />
+                <div className="grid grid-cols-[24px_minmax(0,1fr)] items-center gap-3">
+                  <Mail aria-hidden="true" className="h-5 w-5 text-gray-800" />
+                  <div className="space-y-1">
+                    <Label htmlFor="email" className="font-semibold text-gray-900">E-mail</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={clientInfo.email}
+                      onChange={(e) =>
+                        setClientInfo({ ...clientInfo, email: e.target.value })
+                      }
+                      required
+                      placeholder="seu@email.com"
+                      className="h-11 rounded-lg border-gray-200"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <Label htmlFor="company" className="text-gray-900 font-medium">Empresa</Label>
-                  <Input
-                    id="company"
-                    value={clientInfo.company}
-                    onChange={(e) =>
-                      setClientInfo({ ...clientInfo, company: e.target.value })
-                    }
-                    required
-                    placeholder="Nome da empresa"
-                  />
+                <div className="grid grid-cols-[24px_minmax(0,1fr)] items-center gap-3">
+                  <Building2 aria-hidden="true" className="h-5 w-5 text-gray-800" />
+                  <div className="space-y-1">
+                    <Label htmlFor="company" className="font-semibold text-gray-900">Empresa</Label>
+                    <Input
+                      id="company"
+                      value={clientInfo.company}
+                      onChange={(e) =>
+                        setClientInfo({ ...clientInfo, company: e.target.value })
+                      }
+                      required
+                      placeholder="Nome da empresa"
+                      className="h-11 rounded-lg border-gray-200"
+                    />
+                  </div>
                 </div>
 
-                <Button type="submit" className="w-full" size="lg">
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="mt-1 h-12 w-full rounded-lg bg-red-600 font-semibold text-white hover:bg-red-700"
+                >
                   Começar Pesquisa
+                  <ArrowRight aria-hidden="true" className="ml-2 h-5 w-5" />
                 </Button>
               </form>
-            </>
+            </div>
           ) : (
             <>
               <div className="flex items-center justify-between mb-6">

@@ -2,10 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-#lovable-badge {
-  display: none !important;
-}
-
 /* Tecnoiso Professional Design System - Black, Red, White, Gray */
 
 @layer base {
