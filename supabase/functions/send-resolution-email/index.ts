@@ -4,7 +4,19 @@ import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+const htmlEntities: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  "\"": "&quot;",
+  "'": "&#39;",
+};
+
+const escapeHtml = (value: string): string =>
+  value.replace(/[&<>"']/g, (character) => htmlEntities[character] ?? character);
 
 interface ResolutionEmailRequest {
   clientEmail: string;
@@ -14,19 +26,37 @@ interface ResolutionEmailRequest {
 }
 
 const handler = async (req: Request): Promise<Response> => {
-  console.log("📧 send-resolution-email invoked");
-
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   try {
-    const body: ResolutionEmailRequest = await req.json();
-    console.log("📦 Request body:", JSON.stringify(body));
+    const requestBody = await req.json();
+    if (!requestBody || typeof requestBody !== "object" || Array.isArray(requestBody)) {
+      return new Response(JSON.stringify({ error: "Missing required fields" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const body = requestBody as ResolutionEmailRequest;
 
     const { clientEmail, clientName, questionText, resolutionNotes } = body;
 
-    if (!clientEmail || !clientName || !questionText) {
+    if (
+      typeof clientEmail !== "string" ||
+      typeof clientName !== "string" ||
+      typeof questionText !== "string" ||
+      (resolutionNotes !== undefined && typeof resolutionNotes !== "string") ||
+      !clientEmail.trim() ||
+      !clientName.trim() ||
+      !questionText.trim()
+    ) {
       console.error("❌ Missing required fields");
       return new Response(
         JSON.stringify({ error: "Missing required fields" }),
@@ -61,19 +91,19 @@ const handler = async (req: Request): Promise<Response> => {
 <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.1);">
 <tr>
 <td style="background-color:#ffffff;padding:30px;text-align:center;border-bottom:2px solid #0066cc;">
-<img src="https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png" alt="TecnoISO" width="200" style="max-width:200px;height:auto;">
+<strong style="color:#0066cc;font-size:24px;">TecnoISO</strong>
 <h1 style="color:#1a1a1a;margin:20px 0 0 0;font-size:24px;font-weight:bold;">Feedback Tratado</h1>
 </td>
 </tr>
 <tr>
 <td style="padding:40px 30px;background-color:#ffffff;">
-<h2 style="color:#1a1a1a;margin:0 0 20px 0;font-size:20px;">Olá ${clientName}!</h2>
+<h2 style="color:#1a1a1a;margin:0 0 20px 0;font-size:20px;">Olá ${escapeHtml(clientName)}!</h2>
 <p style="color:#333333;font-size:16px;line-height:1.6;margin:0 0 30px 0;">Agradecemos seu feedback. Gostaríamos de informar que tratamos o item da sua avaliação:</p>
 <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8f9fa;border-radius:8px;border-left:4px solid #0066cc;margin-bottom:20px;">
 <tr>
 <td style="padding:20px;">
 <p style="color:#0066cc;font-size:14px;font-weight:bold;margin:0 0 10px 0;">ITEM TRATADO:</p>
-<p style="color:#1a1a1a;font-size:15px;line-height:1.5;margin:0;font-style:italic;">"${questionText}"</p>
+<p style="color:#1a1a1a;font-size:15px;line-height:1.5;margin:0;font-style:italic;">"${escapeHtml(questionText)}"</p>
 </td>
 </tr>
 </table>
@@ -81,7 +111,7 @@ const handler = async (req: Request): Promise<Response> => {
 <tr>
 <td style="padding:20px;">
 <p style="color:#2e7d32;font-size:14px;font-weight:bold;margin:0 0 10px 0;">NOSSA RESOLUÇÃO:</p>
-<p style="color:#1a1a1a;font-size:15px;line-height:1.5;margin:0;">${resolutionNotes || "Item verificado e resolvido pela equipe de qualidade."}</p>
+<p style="color:#1a1a1a;font-size:15px;line-height:1.5;margin:0;">${escapeHtml(resolutionNotes || "Item verificado e resolvido pela equipe de qualidade.")}</p>
 </td>
 </tr>
 </table>
@@ -102,8 +132,6 @@ const handler = async (req: Request): Promise<Response> => {
 </body>
 </html>`;
 
-    console.log("📧 Connecting to Gmail SMTP...");
-    
     const client = new SMTPClient({
       connection: {
         hostname: "smtp.gmail.com",
@@ -116,40 +144,24 @@ const handler = async (req: Request): Promise<Response> => {
       },
     });
 
-    console.log("📧 Sending email to:", clientEmail);
-    
-    await client.send({
-      from: gmailUser.trim(),
-      to: clientEmail,
-      subject: subject,
-      content: "Seu feedback foi tratado - TecnoISO",
-      html: emailBody,
-    });
-
-    await client.close();
-
-    console.log("✅ Email sent successfully to:", clientEmail);
-
-    console.log("📋 AUDIT LOG:", {
-      timestamp: new Date().toISOString(),
-      type: "resolution_notification",
-      clientEmail,
-      clientName,
-      questionText,
-      resolutionNotes: resolutionNotes?.substring(0, 100),
-      status: "sent",
-    });
+    try {
+      await client.send({
+        from: gmailUser.trim(),
+        to: clientEmail,
+        subject,
+        content: "Seu feedback foi tratado - TecnoISO",
+        html: emailBody,
+      });
+    } finally {
+      await client.close();
+    }
 
     return new Response(
-      JSON.stringify({ 
-        success: true, 
-        message: "Resolution email sent successfully",
-        details: { clientEmail, questionText }
-      }),
+      JSON.stringify({ success: true, message: "Resolution email sent successfully" }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {
-    console.error("❌ Error in send-resolution-email:", error);
+    console.error("Erro ao enviar e-mail de resolução:", error);
     return new Response(
       JSON.stringify({ error: error.message }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }

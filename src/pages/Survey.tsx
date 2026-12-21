@@ -183,30 +183,26 @@ export default function Survey() {
   };
 
   const handleSubmit = async () => {
-    console.log("🚀 INICIANDO SUBMIT");
-    console.log("📊 Ratings atuais:", ratings);
-    console.log("💬 Comments atuais:", comments);
-    
     if (!canSubmit()) {
-      console.log("❌ Validação falhou - canSubmit retornou false");
       toast.error("Por favor, complete todas as avaliações e comentários obrigatórios");
       return;
     }
 
-    console.log("✅ Validação passou - iniciando envio");
     setIsSubmitting(true);
     
     try {
       const overallScore = calculateOverallScore();
-      // Verificar issues críticos apenas para perguntas do tipo "level" (não binário)
-      const hasCriticalIssues = surveyQuestions
-        .filter(q => q.type !== "binary")
-        .some(q => ratings[q.id] === 2.5);
-
-      console.log("📈 Overall Score calculado:", overallScore);
-      console.log("⚠️ Tem issues críticos?", hasCriticalIssues);
-
-      console.log("📝 Criando survey_response...");
+      const actionableQuestions = surveyQuestions.filter(
+        (question) =>
+          question.type !== "binary" &&
+          (ratings[question.id] === 2.5 || ratings[question.id] === 6)
+      );
+      const criticalCount = actionableQuestions.filter(
+        (question) => ratings[question.id] === 2.5
+      ).length;
+      const treatmentCount = actionableQuestions.filter(
+        (question) => ratings[question.id] === 6
+      ).length;
       const surveyId = crypto.randomUUID();
       const surveyPayload = {
         id: surveyId,
@@ -215,38 +211,24 @@ export default function Survey() {
         company: clientInfo.company,
         general_feedback: generalFeedback || null,
         overall_score: parseFloat(overallScore.toFixed(2)),
-        has_critical_issues: hasCriticalIssues,
-        status: hasCriticalIssues ? "pending" : "resolved",
+        has_critical_issues: criticalCount > 0,
+        status: actionableQuestions.length > 0 ? "pending" : "resolved",
       };
-      console.log("📦 Payload do survey_response:", surveyPayload);
 
       const { error: surveyError } = await supabase
         .from("survey_responses")
         .insert(surveyPayload);
 
       if (surveyError) {
-        console.error("❌ Erro ao criar survey_response:", surveyError);
-        console.error("❌ Detalhes completos:", JSON.stringify(surveyError, null, 2));
         throw surveyError;
       }
 
-      console.log("✅ Survey response criado com sucesso!");
-      console.log("✅ ID:", surveyId);
-
-      console.log("🔧 Preparando survey_items...");
       const items = surveyQuestions.map((question) => {
         const rating = ratings[question.id];
-        
-        console.log(`   Questão ${question.id}: rating original =`, rating, `(tipo: ${typeof rating})`);
-        
         const numericRating = Number(rating);
         if (isNaN(numericRating)) {
           throw new Error(`Rating inválido para pergunta ${question.id}: ${rating}`);
         }
-        
-        console.log(`   Questão ${question.id}: rating numérico =`, numericRating, `(tipo: ${typeof numericRating})`);
-        
-        // Perguntas do tipo "binary" (Sim/Não) NUNCA são críticas - não contam para pontuação
         const isCritical = question.type !== "binary" && numericRating === 2.5;
         
         return {
@@ -258,43 +240,16 @@ export default function Survey() {
         };
       });
 
-      console.log("📋 Items preparados (TOTAL:", items.length, "):");
-      items.forEach((item, index) => {
-        console.log(`   Item ${index + 1}:`, {
-          question: item.question_text.substring(0, 40) + "...",
-          rating: item.rating,
-          ratingType: typeof item.rating,
-          is_critical: item.is_critical,
-          has_comment: !!item.comment
-        });
-      });
-
-      console.log("📝 Inserindo", items.length, "survey_items no Supabase...");
       const { error: itemsError } = await supabase
         .from("survey_items")
         .insert(items);
 
-      if (itemsError) {
-        console.error("❌❌❌ ERRO AO INSERIR SURVEY_ITEMS ❌❌❌");
-        console.error("❌ Mensagem:", itemsError.message);
-        console.error("❌ Código:", itemsError.code);
-        console.error("❌ Detalhes:", itemsError.details);
-        console.error("❌ Hint:", itemsError.hint);
-        console.error("❌ Erro completo:", JSON.stringify(itemsError, null, 2));
-        throw itemsError;
-      }
+      if (itemsError) throw itemsError;
 
-      console.log("✅✅✅ SURVEY_ITEMS INSERIDOS COM SUCESSO! ✅✅✅");
-
-      const criticalCount = items.filter(i => i.is_critical).length;
-      const treatmentCount = items.filter(i => i.rating === 6).length;
-
-      console.log("📊 Contadores:", { criticalCount, treatmentCount });
-
+      let notificationFailed = false;
       if (criticalCount > 0 || treatmentCount > 0) {
         try {
-          console.log("📧 Enviando notificação por email...");
-          await supabase.functions.invoke("send-survey-notification", {
+          const { error: notificationError } = await supabase.functions.invoke("send-survey-notification", {
             body: {
               surveyId: surveyId,
               clientName: clientInfo.name,
@@ -305,25 +260,24 @@ export default function Survey() {
               overallScore: overallScore.toFixed(2),
             },
           });
-          console.log("✅ Email enviado com sucesso");
+          if (notificationError) throw notificationError;
         } catch (emailError) {
-          console.warn("⚠️ Erro ao enviar email (não crítico):", emailError);
+          notificationFailed = true;
+          console.error("Erro ao notificar a equipe:", emailError);
         }
       }
 
-      console.log("🎉 TUDO CONCLUÍDO COM SUCESSO!");
-      toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
+      if (notificationFailed) {
+        toast.warning("Pesquisa enviada, mas não foi possível notificar a equipe da qualidade.");
+      } else {
+        toast.success("Pesquisa enviada com sucesso! Obrigado pelo seu feedback.");
+      }
       navigate("/thank-you");
       
-    } catch (error: any) {
-      console.error("❌❌❌ ERRO GERAL NO SUBMIT ❌❌❌");
-      console.error("❌ Tipo:", error.constructor.name);
-      console.error("❌ Mensagem:", error.message);
-      console.error("❌ Stack:", error.stack);
-      console.error("❌ Erro completo:", error);
-      toast.error(error.message || "Erro ao enviar pesquisa. Tente novamente.");
+    } catch (error) {
+      console.error("Erro ao enviar pesquisa:", error);
+      toast.error(error instanceof Error ? error.message : "Erro ao enviar pesquisa. Tente novamente.");
     } finally {
-      console.log("🏁 Finalizando submit (setIsSubmitting = false)");
       setIsSubmitting(false);
     }
   };

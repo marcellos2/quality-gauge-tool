@@ -93,6 +93,7 @@ export const getGravidade = (rating: number): string => {
 };
 
 export const getStatus = (item: SurveyItem): string => {
+  if (isBinaryQuestion(item.question_text)) return "N/A";
   const normalized = normalizeRating(item.rating);
   if (normalized >= 8 || item.resolved_at) return "CONCLUÍDO";
   return "PENDENTE";
@@ -101,6 +102,33 @@ export const getStatus = (item: SurveyItem): string => {
 export const isBinaryQuestion = (questionText: string): boolean => {
   const q = questionText || "";
   return q.toLowerCase().includes("recomendaria") || q.toLowerCase().includes("satisfação geral");
+};
+
+export const doesItemNeedResolution = (item: Pick<SurveyItem, "question_text" | "rating">): boolean => {
+  if (isBinaryQuestion(item.question_text)) return false;
+  const rating = normalizeRating(item.rating);
+  return rating === 2.5 || rating === 6;
+};
+
+export const getSurveyResolutionStatus = (
+  items: Array<Pick<SurveyItem, "question_text" | "rating" | "resolved_at">>
+): "critical" | "pending" | "resolved" => {
+  const unresolvedItems = items.filter((item) => doesItemNeedResolution(item) && !item.resolved_at);
+  if (unresolvedItems.some((item) => normalizeRating(item.rating) === 2.5)) return "critical";
+  return unresolvedItems.length > 0 ? "pending" : "resolved";
+};
+
+export const formatDateInput = (value: string): string => {
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return value;
+  return new Date(year, month - 1, day).toLocaleDateString("pt-BR");
+};
+
+const parseDateInput = (value: string, endOfDay = false): Date => {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  if (endOfDay) date.setHours(23, 59, 59, 999);
+  return date;
 };
 
 /* ===========================
@@ -118,8 +146,8 @@ export const filterData = (
   if (startDate || endDate) {
     filteredSurveys = surveys.filter((survey) => {
       const surveyDate = new Date(survey.created_at);
-      const start = startDate ? new Date(startDate) : new Date(0);
-      const end = endDate ? new Date(endDate) : new Date();
+      const start = startDate ? parseDateInput(startDate) : new Date(0);
+      const end = endDate ? parseDateInput(endDate, true) : new Date();
       return surveyDate >= start && surveyDate <= end;
     });
   }
@@ -130,12 +158,12 @@ export const filterData = (
   if (filter === "critical") {
     filteredItems = filteredItems.filter((item) => {
       const normalized = normalizeRating(item.rating);
-      return normalized === 2.5 || normalized === 6;
+      return !isBinaryQuestion(item.question_text) && normalized === 2.5;
     });
   } else if (filter === "non-critical") {
     filteredItems = filteredItems.filter((item) => {
       const normalized = normalizeRating(item.rating);
-      return normalized >= 8;
+      return !isBinaryQuestion(item.question_text) && normalized !== 2.5;
     });
   }
 
@@ -218,11 +246,14 @@ export const calculateAdvancedStats = (surveys: SurveyResponse[], items: SurveyI
 
   const criticalItems = ratingItems.filter(item => {
     const normalized = normalizeRating(item.rating);
-    return normalized === 2.5 || normalized === 6;
+    return normalized === 2.5;
   });
 
-  const resolvedCritical = criticalItems.filter(item => item.resolved_at).length;
-  const resolutionRate = criticalItems.length > 0 ? (resolvedCritical / criticalItems.length) * 100 : 100;
+  const itemsNeedingResolution = ratingItems.filter(doesItemNeedResolution);
+  const resolvedItems = itemsNeedingResolution.filter(item => item.resolved_at).length;
+  const resolutionRate = itemsNeedingResolution.length > 0
+    ? (resolvedItems / itemsNeedingResolution.length) * 100
+    : 100;
 
   return {
     totalResponses,
@@ -232,7 +263,7 @@ export const calculateAdvancedStats = (surveys: SurveyResponse[], items: SurveyI
     recommendRate,
     areaStats,
     criticalCount: criticalItems.length,
-    resolvedCount: resolvedCritical,
+    resolvedCount: resolvedItems,
     resolutionRate
   };
 };
@@ -566,7 +597,7 @@ const buildDashboardSheet = (
   ws.mergeCells("A2:L2");
   const subtitleCell = ws.getCell("A2");
   const periodo = startDate && endDate
-    ? `Período: ${new Date(startDate).toLocaleDateString("pt-BR")} a ${new Date(endDate).toLocaleDateString("pt-BR")}`
+    ? `Período: ${formatDateInput(startDate)} a ${formatDateInput(endDate)}`
     : "Período: Todos os registros";
   subtitleCell.value = `${periodo} | Gerado em: ${new Date().toLocaleDateString("pt-BR")} às ${new Date().toLocaleTimeString("pt-BR")}`;
   subtitleCell.font = { name: "Calibri", size: 11, color: { argb: "FF666666" } };
@@ -831,7 +862,7 @@ export const exportToExcel = async (
 
     wsOverview.mergeCells("A3:E3");
     wsOverview.getCell("A3").value = startDate && endDate
-      ? `Período: ${new Date(startDate).toLocaleDateString("pt-BR")} a ${new Date(endDate).toLocaleDateString("pt-BR")}`
+      ? `Período: ${formatDateInput(startDate)} a ${formatDateInput(endDate)}`
       : "Período: Todos os registros";
     applyDefaultCell(wsOverview.getCell("A3"));
 
@@ -929,7 +960,9 @@ export const exportToExcel = async (
     surveyHeaderRow.eachCell((c) => applyHeaderStyle(c));
 
     filteredSurveys.forEach((survey, index) => {
-      const statusLabel = survey.status === "resolved" || survey.status === "RESOLVIDO" ? "RESOLVIDO" : "PENDENTE";
+      const surveyItems = filteredItems.filter((item) => item.survey_response_id === survey.id);
+      const surveyStatus = getSurveyResolutionStatus(surveyItems);
+      const statusLabel = surveyStatus === "resolved" ? "RESOLVIDO" : surveyStatus === "critical" ? "PENDENTE (CRÍTICO)" : "PENDENTE";
       const critico = survey.has_critical_issues ? "SIM" : "NÃO";
       const r = wsSurveys.addRow([
         index + 1,
@@ -1004,20 +1037,20 @@ export const exportToExcel = async (
     const frsgqHeaderRow = ws.addRow(frsgqHeaders);
     frsgqHeaderRow.eachCell((c) => applyHeaderStyle(c));
 
-    const criticalAndRegularItems = filteredItems.filter(item => {
-      if (isBinaryQuestion(item.question_text)) return false;
-      const normalized = normalizeRating(item.rating);
-      return normalized <= 6;
-    });
+    const criticalAndRegularItems = filteredItems.filter(doesItemNeedResolution);
+    const sequenceByYear: Record<number, number> = {};
 
-    criticalAndRegularItems.forEach((item, idx) => {
+    criticalAndRegularItems.forEach((item) => {
       const survey = filteredSurveys.find(s => s.id === item.survey_response_id);
       const normalized = normalizeRating(item.rating);
-      const isCritical = normalized <= 2.5;
+      const isCritical = normalized === 2.5;
       const isRegular = normalized === 6;
       const isResolved = item.resolved_at !== null;
 
-      const numero = generateSequenceNumber(idx, new Date().getFullYear());
+      const year = new Date(survey?.created_at || item.created_at).getFullYear();
+      const yearSequence = sequenceByYear[year] || 0;
+      const numero = generateSequenceNumber(yearSequence, year);
+      sequenceByYear[year] = yearSequence + 1;
       const data = survey ? new Date(survey.created_at).toLocaleDateString("pt-BR") : "";
       const descricao = item.comment || "Cliente não informou comentário específico.";
       const origem = "Pesquisa de Satisfação de clientes";
@@ -1132,7 +1165,7 @@ export const exportToPDF = async (
         s.client_name,
         s.company,
         s.overall_score?.toFixed(2),
-        s.status,
+        getSurveyResolutionStatus(filteredItems.filter((item) => item.survey_response_id === s.id)),
         new Date(s.created_at).toLocaleDateString("pt-BR"),
       ]),
       styles: { fontSize: 9 },

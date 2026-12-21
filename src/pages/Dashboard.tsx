@@ -22,7 +22,16 @@ import {
   CartesianGrid, Tooltip, Legend, ResponsiveContainer, RadialBarChart, RadialBar,
   AreaChart, Area
 } from 'recharts';
-import { exportToExcel, exportToPDF, type ExportFilter } from "@/utils/exportUtils";
+import {
+  doesItemNeedResolution,
+  exportToExcel,
+  exportToPDF,
+  formatDateInput,
+  getSurveyResolutionStatus,
+  isBinaryQuestion,
+  normalizeRating,
+  type ExportFilter,
+} from "@/utils/exportUtils";
 import jsPDF from 'jspdf';
 import tecnoIsoLogo from '@/assets/tecnoiso-logo.png';
 
@@ -145,37 +154,6 @@ const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, per
   );
 };
 
-// Função para normalizar ratings antigos (1-5) para nova escala (0-10)
-const normalizeRating = (rating: number): number => {
-  // Se o rating já está na escala nova (0-10), retorna como está
-  if (rating === 0 || rating === 2.5 || rating === 6 || rating === 8 || rating === 10) {
-    return rating;
-  }
-  
-  // Conversão da escala antiga (1-5) para nova (0-10)
-  const conversionMap: Record<number, number> = {
-    1: 0,    // Não (binário) ou Péssimo
-    2: 2.5,  // Ruim
-    3: 6,    // Regular
-    4: 8,    // Bom
-    5: 10,   // Ótimo
-  };
-  
-  return conversionMap[rating] ?? rating;
-};
-
-const isGeneralSatisfactionQuestion = (questionText: string) => {
-  const t = (questionText || "").toLowerCase();
-  return t.includes("satisfação geral");
-};
-
-const doesItemNeedResolution = (item: { question_text: string; rating: number }) => {
-  // "Satisfação Geral" é apenas Sim/Não (recomendação): não tem nota e não exige resolução
-  if (isGeneralSatisfactionQuestion(item.question_text)) return false;
-  const normalized = normalizeRating(item.rating);
-  return normalized === 2.5 || normalized === 6;
-};
-
 export default function Dashboard() {
   const navigate = useNavigate();
   const [surveys, setSurveys] = useState<SurveyResponse[]>([]);
@@ -185,7 +163,7 @@ export default function Dashboard() {
   const [selectedItem, setSelectedItem] = useState<SurveyItem | null>(null);
   const [resolutionNotes, setResolutionNotes] = useState("");
   const [activeTab, setActiveTab] = useState("overview");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [loading, setLoading] = useState(true);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -199,17 +177,25 @@ export default function Dashboard() {
   const [surveyToDelete, setSurveyToDelete] = useState<SurveyResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const checkAuth = useCallback(async () => {
+    try {
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!session) navigate("/auth");
+    } catch (error) {
+      console.error("Erro ao verificar autenticação:", error);
+      toast.error("Não foi possível verificar sua sessão.");
+      navigate("/auth");
+    }
+  }, [navigate]);
+
   useEffect(() => {
-    checkAuth();
+    void checkAuth();
     fetchSurveys();
     fetchAllSurveyItems();
     
     const channel = supabase
       .channel('survey-changes')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'survey_responses' }, (payload) => {
-        fetchSurveys();
-        fetchAllSurveyItems();
-      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'survey_responses' }, () => {
         fetchSurveys();
         fetchAllSurveyItems();
@@ -220,16 +206,9 @@ export default function Dashboard() {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, []);
-
-
-  const checkAuth = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) navigate("/auth");
-  };
+  }, [checkAuth]);
 
   const fetchSurveys = async () => {
-    setLoading(true);
     const { data, error } = await supabase
       .from("survey_responses")
       .select("*")
@@ -268,29 +247,22 @@ export default function Dashboard() {
     
     setIsDeleting(true);
     try {
-      const { error: itemsError } = await supabase
-        .from("survey_items")
-        .delete()
-        .eq("survey_response_id", surveyToDelete.id);
-      
-      if (itemsError) throw itemsError;
-
       const { error: surveyError } = await supabase
         .from("survey_responses")
         .delete()
         .eq("id", surveyToDelete.id);
-      
       if (surveyError) throw surveyError;
 
       toast.success("Pesquisa excluída com sucesso!");
       setSurveyToDelete(null);
-      fetchSurveys();
-      fetchAllSurveyItems();
+      if (selectedSurvey?.id === surveyToDelete.id) setSelectedSurvey(null);
+      await Promise.all([fetchSurveys(), fetchAllSurveyItems()]);
     } catch (error) {
       console.error("Erro ao excluir:", error);
       toast.error("Erro ao excluir pesquisa");
+    } finally {
+      setIsDeleting(false);
     }
-    setIsDeleting(false);
   };
 
   const handleResolveItem = async () => {
@@ -299,10 +271,11 @@ export default function Dashboard() {
       return;
     }
 
+    const resolvedAt = new Date().toISOString();
     const { error: updateError } = await supabase
       .from("survey_items")
       .update({
-        resolved_at: new Date().toISOString(),
+        resolved_at: resolvedAt,
         resolution_notes: resolutionNotes,
       })
       .eq("id", selectedItem.id);
@@ -313,48 +286,49 @@ export default function Dashboard() {
       return;
     }
 
-    const updatedItems = surveyItems.map(item => 
+    const updatedItems = surveyItems.map(item =>
       item.id === selectedItem.id 
-        ? { ...item, resolved_at: new Date().toISOString(), resolution_notes: resolutionNotes }
+        ? { ...item, resolved_at: resolvedAt, resolution_notes: resolutionNotes }
         : item
     );
     setSurveyItems(updatedItems);
 
-    setAllSurveyItems(prev => prev.map(item =>
+    const updatedAllItems = allSurveyItems.map(item =>
       item.id === selectedItem.id
-        ? { ...item, resolved_at: new Date().toISOString(), resolution_notes: resolutionNotes }
+        ? { ...item, resolved_at: resolvedAt, resolution_notes: resolutionNotes }
         : item
-    ));
-
-    const surveyCriticalItems = allSurveyItems.filter(item => 
-      item.survey_response_id === selectedSurvey?.id && item.is_critical
     );
-    
-    // Verifica se todos os críticos que precisam de resolução (2.5 e 6) estão resolvidos
-    const allCriticalResolved = surveyCriticalItems.every(item => {
-      const normalized = normalizeRating(item.rating);
-      // Notas 8 e 10 são consideradas automaticamente resolvidas
-      if (normalized >= 8) return true;
-      // Para notas 2.5 e 6, verifica se foi resolvido manualmente
-      return item.id === selectedItem.id || item.resolved_at !== null;
-    });
+    setAllSurveyItems(updatedAllItems);
 
-    if (allCriticalResolved && selectedSurvey) {
+    let statusUpdateFailed = false;
+    if (selectedSurvey) {
+      const surveyItems = updatedAllItems.filter(
+        (item) => item.survey_response_id === selectedSurvey.id
+      );
+      const nextStatus = getSurveyResolutionStatus(surveyItems);
+      const storedStatus = nextStatus === "resolved" ? "resolved" : "pending";
       const { error: statusError } = await supabase
         .from("survey_responses")
-        .update({ status: "resolved" })
+        .update({ status: storedStatus })
         .eq("id", selectedSurvey.id);
 
-      if (!statusError) {
-        setSelectedSurvey({ ...selectedSurvey, status: "resolved" });
+      if (statusError) {
+        statusUpdateFailed = true;
+        console.error("Erro ao atualizar status da pesquisa:", statusError);
+      } else {
+        setSelectedSurvey({ ...selectedSurvey, status: storedStatus });
         await fetchSurveys();
       }
     }
 
     toast.success("Item resolvido com sucesso!");
+    if (statusUpdateFailed) {
+      toast.error("O item foi resolvido, mas não foi possível atualizar o status da pesquisa.");
+    }
     
+    let emailSendFailed = false;
     try {
-      await supabase.functions.invoke("send-resolution-email", {
+      const { error: emailError } = await supabase.functions.invoke("send-resolution-email", {
         body: {
           clientEmail: selectedSurvey?.client_email,
           clientName: selectedSurvey?.client_name,
@@ -362,9 +336,16 @@ export default function Dashboard() {
           resolutionNotes,
         },
       });
-      toast.success("Email de resolução enviado!");
+      if (emailError) throw emailError;
     } catch (emailError) {
+      emailSendFailed = true;
       console.error("Erro ao enviar email:", emailError);
+    }
+
+    if (emailSendFailed) {
+      toast.warning("O item foi resolvido, mas não foi possível enviar o e-mail ao cliente.");
+    } else {
+      toast.success("E-mail de resolução enviado!");
     }
 
     setSelectedItem(null);
@@ -382,8 +363,8 @@ export default function Dashboard() {
     const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
     
     const getRatingLabelPDF = (rating: number, questionText: string) => {
-      if (isGeneralSatisfactionQuestion(questionText)) {
-        return rating === 10 ? "Sim" : "Não";
+      if (isBinaryQuestion(questionText)) {
+          return normalizeRating(rating) === 10 ? "Sim" : "Não";
       }
       const normalized = normalizeRating(rating);
       if (normalized === 10) return "Ótimo (10)";
@@ -432,30 +413,13 @@ export default function Dashboard() {
     // Nota: Você precisa colocar os arquivos de fonte na pasta assets/fonts/
     // Para produção, considere usar fontes web ou fontes padrão que suportem UTF-8
     
-    // Carregar logo local
-    try {
+    const logoImage = await new Promise<HTMLImageElement | null>((resolve) => {
       const img = new Image();
-      await new Promise<void>((resolve) => {
-        img.onload = () => {
-          doc.addImage(img, 'PNG', margin, yPos, 45, 15);
-          resolve();
-        };
-        img.onerror = () => {
-          console.log('Erro ao carregar logo local, tentando URL externa');
-          const imgExternal = new Image();
-          imgExternal.crossOrigin = 'anonymous';
-          imgExternal.onload = () => {
-            doc.addImage(imgExternal, 'PNG', margin, yPos, 45, 15);
-            resolve();
-          };
-          imgExternal.onerror = () => resolve();
-          imgExternal.src = 'https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png';
-        };
-        img.src = tecnoIsoLogo;
-      });
-    } catch (e) {
-      console.log('Logo não carregada');
-    }
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = tecnoIsoLogo;
+    });
+    if (logoImage) doc.addImage(logoImage, 'PNG', margin, yPos, 45, 15);
 
     // Usar fonte que suporta UTF-8
     // jsPDF tem suporte limitado para UTF-8, então vamos usar a abordagem alternativa:
@@ -529,8 +493,8 @@ export default function Dashboard() {
     // Perguntas
     surveyItemsList.forEach((item, index) => {
       const normalized = normalizeRating(item.rating);
-      const isCritical = normalized === 2.5 && !isGeneralSatisfactionQuestion(item.question_text);
-      const isRegular = normalized === 6 && !isGeneralSatisfactionQuestion(item.question_text);
+      const isCritical = normalized === 2.5 && !isBinaryQuestion(item.question_text);
+      const isRegular = normalized === 6 && !isBinaryQuestion(item.question_text);
       const isGood = normalized === 8;
       
       // Calcular altura necessária
@@ -663,24 +627,13 @@ export default function Dashboard() {
   const getFilteredSurveys = () => {
     return surveys.filter(survey => {
       const matchesSearch = searchTerm === "" || 
-        survey.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        survey.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        survey.client_email.toLowerCase().includes(searchTerm.toLowerCase());
+        (survey.client_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (survey.company || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (survey.client_email || "").toLowerCase().includes(searchTerm.toLowerCase());
       
-      // Verifica os itens da pesquisa para determinar o status real
       const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-      const itemsNeedingResolution = surveyItemsList.filter(doesItemNeedResolution);
-      const hasUnresolvedItems = itemsNeedingResolution.some(item => !item.resolved_at);
-      const hasCriticalUnresolved = surveyItemsList.some(item => {
-        if (isGeneralSatisfactionQuestion(item.question_text)) return false;
-        const normalized = normalizeRating(item.rating);
-        return normalized === 2.5 && !item.resolved_at;
-      });
-      
-      const matchesStatus = statusFilter === "all" ||
-        (statusFilter === "critical" && hasCriticalUnresolved) ||
-        (statusFilter === "pending" && hasUnresolvedItems) ||
-        (statusFilter === "resolved" && !hasUnresolvedItems);
+      const realStatus = getSurveyResolutionStatus(surveyItemsList);
+      const matchesStatus = statusFilter === "all" || statusFilter === realStatus;
       
       return matchesSearch && matchesStatus;
     });
@@ -691,9 +644,10 @@ export default function Dashboard() {
       if (itemFilter === "all") return true;
 
       if (itemFilter === "critical") {
-        if (isGeneralSatisfactionQuestion(item.question_text)) return false;
         const normalized = normalizeRating(item.rating);
-        return item.is_critical && !item.resolved_at && (normalized === 2.5 || normalized === 6);
+        return !isBinaryQuestion(item.question_text) &&
+          normalized === 2.5 &&
+          !item.resolved_at;
       }
 
       if (itemFilter === "resolved") return item.resolved_at !== null;
@@ -708,32 +662,25 @@ export default function Dashboard() {
 
   const getSurveyRealStatus = (survey: SurveyResponse) => {
     const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
-    const itemsNeedingResolution = surveyItemsList.filter(doesItemNeedResolution);
-
-    const hasCriticalUnresolved = surveyItemsList.some(item => {
-      if (isGeneralSatisfactionQuestion(item.question_text)) return false;
-      const normalized = normalizeRating(item.rating);
-      return normalized === 2.5 && !item.resolved_at;
-    });
-
-    const hasUnresolvedItems = itemsNeedingResolution.some(item => !item.resolved_at);
-
-    if (hasCriticalUnresolved) return "critical";
-    if (hasUnresolvedItems) return "pending";
-    return "resolved";
+    return getSurveyResolutionStatus(surveyItemsList);
   };
 
   const getCriticalSurveys = () => surveys.filter(survey => {
     return getSurveyRealStatus(survey) === "critical";
   });
   
-  const getPendingSurveys = () => surveys.filter(survey => {
-    const status = getSurveyRealStatus(survey);
-    return status === "critical" || status === "pending";
-  });
+  const getPendingSurveys = () => surveys.filter(
+    (survey) => getSurveyRealStatus(survey) === "pending"
+  );
   
   const getTotalClients = () => {
-    const uniqueClients = new Set(surveys.map(s => `${s.client_name}-${s.company}`));
+    const uniqueClients = new Set(surveys.map((survey) => {
+      const email = (survey.client_email || "").trim().toLowerCase();
+      return email || JSON.stringify([
+        (survey.client_name || "").trim().toLowerCase(),
+        (survey.company || "").trim().toLowerCase(),
+      ]);
+    }));
     return uniqueClients.size;
   };
 
@@ -781,6 +728,7 @@ export default function Dashboard() {
     };
 
     allSurveyItems.forEach(item => {
+      if (isBinaryQuestion(item.question_text)) return;
       const questionLower = item.question_text.toLowerCase();
       const normalizedRating = normalizeRating(item.rating);
       
@@ -814,6 +762,7 @@ export default function Dashboard() {
     };
     
     allSurveyItems.forEach(item => {
+      if (isBinaryQuestion(item.question_text)) return;
       const normalizedRating = normalizeRating(item.rating);
       
       if (normalizedRating <= 2.5) distribution.ruim++;
@@ -832,16 +781,18 @@ export default function Dashboard() {
 
   const getStatusData = () => [
     { name: 'Críticas', value: getCriticalSurveys().length, fill: COLORS.red },
-    { name: 'Pendentes', value: getPendingSurveys().length - getCriticalSurveys().length, fill: COLORS.yellow },
+    { name: 'Pendentes', value: getPendingSurveys().length, fill: COLORS.yellow },
     { name: 'Resolvidas', value: getResolvedSurveys().length, fill: COLORS.green }
   ].filter(item => item.value > 0);
 
   const getAverageResolutionTime = () => {
-    // Considera apenas itens críticos com notas 2.5 e 6 que precisam de resolução manual
     const resolvedItems = allSurveyItems.filter(item => {
-      if (!item.is_critical || !item.resolved_at) return false;
-      const normalized = normalizeRating(item.rating);
-      return normalized === 2.5 || normalized === 6;
+      if (!item.resolved_at || !doesItemNeedResolution(item)) return false;
+      const createdAt = new Date(item.created_at || "");
+      const resolvedAt = new Date(item.resolved_at);
+      return !Number.isNaN(createdAt.getTime()) &&
+        !Number.isNaN(resolvedAt.getTime()) &&
+        resolvedAt >= createdAt;
     });
     
     if (resolvedItems.length === 0) return "0.0";
@@ -863,12 +814,7 @@ export default function Dashboard() {
   };
 
   const getResolutionRate = () => {
-    // Conta itens que precisam de resolução manual (notas 2.5 e 6 que têm prazo de resolução)
-    const itemsNeedingResolution = allSurveyItems.filter(i => {
-      const normalized = normalizeRating(i.rating);
-      // Notas 2.5 (Ruim) e 6 (Regular) precisam de resolução manual
-      return normalized === 2.5 || normalized === 6;
-    });
+    const itemsNeedingResolution = allSurveyItems.filter(doesItemNeedResolution);
     
     if (itemsNeedingResolution.length === 0) return "100.0";
     
@@ -925,14 +871,22 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900 flex">
-      <aside className={`${sidebarOpen ? 'w-72' : 'w-20'} bg-gradient-to-b from-slate-100 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 transition-all duration-500 ease-out flex flex-col shadow-2xl relative overflow-hidden border-r border-slate-200 dark:border-slate-700`}>
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Fechar menu"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <aside className={`${sidebarOpen ? 'translate-x-0 w-72' : '-translate-x-full w-72 md:translate-x-0 md:w-20'} fixed inset-y-0 left-0 z-50 bg-gradient-to-b from-slate-100 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 transition-all duration-300 ease-out flex flex-col shadow-2xl overflow-hidden border-r border-slate-200 dark:border-slate-700 md:relative md:inset-auto md:z-auto`}>
         <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiMwMDAiIGZpbGwtb3BhY2l0eT0iMC4wMiI+PHBhdGggZD0iTTM2IDM0djItSDI0di0yaDEyek0zNiAyNHYySDI0di0yaDEyeiIvPjwvZz48L2c+PC9zdmc+')] opacity-50" />
         
         <div className="p-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between relative z-10">
           {sidebarOpen && (
             <div className="flex items-center gap-3">
               <img 
-                src="https://sistema.tecnoiso.com/wp-content/uploads/2016/09/tecnoiso_logo_R1.png" 
+                src={tecnoIsoLogo}
                 alt="Tecnoiso" 
                 className="h-10 object-contain"
               />
@@ -986,10 +940,19 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-auto">
+      <main className="min-w-0 flex-1 overflow-auto">
         <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/50 dark:border-slate-700/50 sticky top-0 z-40 shadow-sm">
-          <div className="px-8 py-5 flex items-center justify-between">
+          <div className="px-4 py-4 md:px-8 md:py-5 flex items-center justify-between">
             <div className="flex items-center gap-4">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Abrir menu"
+                onClick={() => setSidebarOpen(true)}
+                className="md:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -1000,10 +963,10 @@ export default function Dashboard() {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
-                <h1 className="text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">
+                <h1 className="text-lg font-bold bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent md:text-2xl">
                   Painel da Qualidade
                 </h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Sistema de Gestão de Satisfação</p>
+                <p className="hidden text-sm text-slate-500 dark:text-slate-400 sm:block">Sistema de Gestão de Satisfação</p>
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -1014,7 +977,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        <div className="p-8">
+        <div className="p-4 md:p-8">
           {loading ? (
             <div className="flex items-center justify-center h-96">
               <div className="text-center">
@@ -1431,9 +1394,9 @@ export default function Dashboard() {
                           <p className="text-xs text-red-700 dark:text-red-400 uppercase tracking-wide font-medium">Críticos Pendentes</p>
                           <p className="text-3xl font-bold text-primary">
                             {allSurveyItems.filter(i => {
-                              if (!i.is_critical || i.resolved_at) return false;
-                              const normalized = normalizeRating(i.rating);
-                              return normalized === 2.5 || normalized === 6;
+                              return !i.resolved_at &&
+                                !isBinaryQuestion(i.question_text) &&
+                                normalizeRating(i.rating) === 2.5;
                             }).length}
                           </p>
                         </div>
@@ -1737,11 +1700,11 @@ export default function Dashboard() {
                       <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-xl">
                         <p className="text-sm text-slate-600 dark:text-slate-400">
                           📋 {startDate && endDate 
-                            ? `Período: ${new Date(startDate).toLocaleDateString('pt-BR')} até ${new Date(endDate).toLocaleDateString('pt-BR')}`
+                            ? `Período: ${formatDateInput(startDate)} até ${formatDateInput(endDate)}`
                             : startDate
-                            ? `A partir de ${new Date(startDate).toLocaleDateString('pt-BR')}`
+                            ? `A partir de ${formatDateInput(startDate)}`
                             : endDate
-                            ? `Até ${new Date(endDate).toLocaleDateString('pt-BR')}`
+                            ? `Até ${formatDateInput(endDate)}`
                             : 'Todos os registros'}
                           <span className="mx-2">•</span>
                           <span className="font-medium">Filtro: {exportFilter === 'all' ? 'Todos' : exportFilter === 'critical' ? 'Críticos' : 'Não Críticos'}</span>
@@ -1822,9 +1785,9 @@ export default function Dashboard() {
                       <div className="text-center p-6 bg-gradient-to-br from-red-50 to-red-100 dark:from-red-950/50 dark:to-red-900/30 rounded-2xl">
                         <p className="text-4xl font-bold text-red-600 dark:text-red-400">
                           {allSurveyItems.filter(i => {
-                            if (!i.is_critical || i.resolved_at) return false;
-                            const normalized = normalizeRating(i.rating);
-                            return normalized === 2.5 || normalized === 6;
+                            return !i.resolved_at &&
+                              !isBinaryQuestion(i.question_text) &&
+                              normalizeRating(i.rating) === 2.5;
                           }).length}
                         </p>
                         <p className="text-sm text-red-600/70 dark:text-red-400/70 font-medium mt-1">Críticos Pendentes</p>
@@ -1862,7 +1825,7 @@ export default function Dashboard() {
                           </div>
                         </div>
                         <Button 
-                          onClick={() => {
+                          onClick={async () => {
                             const doc = new jsPDF();
                             const pageWidth = doc.internal.pageSize.getWidth();
                             const pageHeight = doc.internal.pageSize.getHeight();
@@ -1873,10 +1836,20 @@ export default function Dashboard() {
                             doc.setFillColor(255, 255, 255);
                             doc.rect(0, 0, pageWidth, 35, 'F');
                             
-                            // Adicionar logo Tecnoiso
                             const logoImg = new Image();
-                            logoImg.src = '/tecnoiso-logo-email.png';
-                            doc.addImage(logoImg, 'PNG', margin, 8, 50, 18);
+                            const logoLoaded = await new Promise<boolean>((resolve) => {
+                              logoImg.onload = () => resolve(true);
+                              logoImg.onerror = () => resolve(false);
+                              logoImg.src = tecnoIsoLogo;
+                            });
+                            if (logoLoaded) {
+                              doc.addImage(logoImg, 'PNG', margin, 8, 50, 18);
+                            } else {
+                              doc.setTextColor(0, 82, 155);
+                              doc.setFontSize(18);
+                              doc.setFont('helvetica', 'bold');
+                              doc.text('TecnoISO', margin, 20);
+                            }
                             
                             doc.setTextColor(100, 100, 100);
                             doc.setFontSize(10);
@@ -2093,8 +2066,8 @@ export default function Dashboard() {
                       <h4 className="font-semibold text-slate-900 dark:text-white flex-1">{item.question_text}</h4>
                       <div className="flex gap-2 ml-4">
                         {(() => {
-                          const isSatisfacaoGeral = isGeneralSatisfactionQuestion(item.question_text);
-                          const showAsCritical = item.is_critical && !isSatisfacaoGeral;
+                          const isSatisfacaoGeral = isBinaryQuestion(item.question_text);
+                          const showAsCritical = normalizeRating(item.rating) === 2.5 && !isSatisfacaoGeral;
                           return (
                             <>
                               <span className={`px-3 py-1 rounded-lg text-xs font-bold ${
@@ -2125,14 +2098,14 @@ export default function Dashboard() {
                     )}
 
                     <div className="flex justify-between items-center mt-4">
-                      {item.resolution_deadline && !isGeneralSatisfactionQuestion(item.question_text) && (
+                      {item.resolution_deadline && !isBinaryQuestion(item.question_text) && (
                         <span className={`text-sm font-medium ${getDeadlineColor(item.resolution_deadline)}`}>
                           ⏰ Prazo: {new Date(item.resolution_deadline).toLocaleDateString('pt-BR')}
                         </span>
                       )}
                       {(() => {
                         // Satisfação Geral não precisa de resolução
-                        if (isGeneralSatisfactionQuestion(item.question_text)) {
+                        if (isBinaryQuestion(item.question_text)) {
                           return (
                             <span className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-sm font-medium">
                               Apenas recomendação
@@ -2206,7 +2179,7 @@ export default function Dashboard() {
                 <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg">
                   Nota: {selectedItem && getRatingLabel(selectedItem.rating)} ({selectedItem && normalizeRating(selectedItem.rating)})
                 </span>
-                {selectedItem?.is_critical && (
+                {selectedItem && !isBinaryQuestion(selectedItem.question_text) && normalizeRating(selectedItem.rating) === 2.5 && (
                   <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-lg">
                     ⚠ Crítico
                   </span>
