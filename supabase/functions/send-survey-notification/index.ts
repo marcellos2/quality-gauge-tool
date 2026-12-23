@@ -120,9 +120,10 @@ const handler = async (req: Request): Promise<Response> => {
     });
 
     try {
+      const notificationRecipient = Deno.env.get("NOTIFICATION_EMAIL")?.trim() || gmailUser.trim();
       await client.send({
         from: gmailUser.trim(),
-        to: gmailUser.trim(),
+        to: notificationRecipient,
         subject,
         content: `Nova pesquisa ${surveyId}: ${criticalCount} crítico(s), ${treatmentCount} regular(es), nota ${overallScore}.`,
         html: emailBody,

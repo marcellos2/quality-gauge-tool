@@ -247,24 +247,22 @@ export default function Survey() {
       if (itemsError) throw itemsError;
 
       let notificationFailed = false;
-      if (criticalCount > 0 || treatmentCount > 0) {
-        try {
-          const { error: notificationError } = await supabase.functions.invoke("send-survey-notification", {
-            body: {
-              surveyId: surveyId,
-              clientName: clientInfo.name,
-              clientEmail: clientInfo.email,
-              company: clientInfo.company,
-              criticalCount,
-              treatmentCount,
-              overallScore: overallScore.toFixed(2),
-            },
-          });
-          if (notificationError) throw notificationError;
-        } catch (emailError) {
-          notificationFailed = true;
-          console.error("Erro ao notificar a equipe:", emailError);
-        }
+      try {
+        const { error: notificationError } = await supabase.functions.invoke("send-survey-notification", {
+          body: {
+            surveyId: surveyId,
+            clientName: clientInfo.name,
+            clientEmail: clientInfo.email,
+            company: clientInfo.company,
+            criticalCount,
+            treatmentCount,
+            overallScore: overallScore.toFixed(2),
+          },
+        });
+        if (notificationError) throw notificationError;
+      } catch (emailError) {
+        notificationFailed = true;
+        console.error("Erro ao notificar a equipe:", emailError);
       }
 
       if (notificationFailed) {

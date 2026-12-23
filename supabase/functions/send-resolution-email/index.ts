@@ -47,13 +47,15 @@ const handler = async (req: Request): Promise<Response> => {
     const body = requestBody as ResolutionEmailRequest;
 
     const { clientEmail, clientName, questionText, resolutionNotes } = body;
+    const recipientEmail = clientEmail?.trim();
 
     if (
       typeof clientEmail !== "string" ||
       typeof clientName !== "string" ||
       typeof questionText !== "string" ||
       (resolutionNotes !== undefined && typeof resolutionNotes !== "string") ||
-      !clientEmail.trim() ||
+      !recipientEmail ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail) ||
       !clientName.trim() ||
       !questionText.trim()
     ) {
@@ -147,7 +149,7 @@ const handler = async (req: Request): Promise<Response> => {
     try {
       await client.send({
         from: gmailUser.trim(),
-        to: clientEmail,
+        to: recipientEmail,
         subject,
         content: "Seu feedback foi tratado - TecnoISO",
         html: emailBody,
