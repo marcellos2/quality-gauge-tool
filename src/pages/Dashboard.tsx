@@ -16,7 +16,7 @@ import {
   Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User, 
   FileDown, Search, Filter, Trash2, Users, Target,
   PieChart as PieChartIcon, Activity, AlertTriangle, Eye, FolderOpen, Printer,
-  Bell, ChevronDown, Lightbulb, CircleCheck, Building2, Mail
+  Bell, ChevronDown, Lightbulb, CircleCheck, Building2, Mail, Star
 } from "lucide-react";
 import { 
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, 
@@ -997,7 +997,7 @@ export default function Dashboard() {
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <aside className={`${sidebarOpen ? 'translate-x-0 w-[224px]' : '-translate-x-full w-[224px] md:translate-x-0 md:w-20'} fixed inset-y-0 left-0 z-50 bg-[#0d0f1f] transition-all duration-300 ease-out flex flex-col shadow-2xl overflow-hidden md:relative md:inset-auto md:z-auto`}>
+      <aside className={`${sidebarOpen ? 'translate-x-0 w-[224px]' : '-translate-x-full w-[224px] md:translate-x-0 md:w-20'} fixed inset-y-0 left-0 z-50 flex flex-col overflow-hidden bg-[#0d0f1f] shadow-2xl transition-all duration-300 ease-out md:relative md:inset-auto md:z-auto`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <img src="/menu/nmenu.png" alt="" className="h-full w-full object-cover object-right" />
         </div>
@@ -1015,7 +1015,7 @@ export default function Dashboard() {
             variant="ghost"
             size="icon"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="ml-auto text-black/70 hover:text-black hover:bg-black/5 rounded-xl transition-all duration-300"
+            className="ml-auto rounded-xl text-black/70 transition-all duration-300 hover:bg-black/5 hover:text-black"
           >
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
@@ -1034,7 +1034,7 @@ export default function Dashboard() {
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] font-medium transition-all duration-300 ${
                 activeTab === item.id 
                   ? 'bg-[#b91c1c] text-white shadow-[0_8px_22px_rgba(185,28,28,.35)]'
-                  : 'text-black hover:text-black hover:bg-black/5'
+                  : 'text-black hover:bg-black/5 hover:text-black'
               }`}
               onClick={() => setActiveTab(item.id)}
             >
@@ -1046,7 +1046,7 @@ export default function Dashboard() {
 
         <div className="p-4 relative z-10">
           <button
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-black hover:text-black hover:bg-black/5 transition-all duration-300 font-medium"
+            className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-black transition-all duration-300 hover:bg-black/5 hover:text-black"
             onClick={handleLogout}
           >
             <div className="p-2 rounded-lg bg-red-100 dark:bg-red-500/10">
@@ -1057,11 +1057,20 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      <main
-        className="min-w-0 flex-1 overflow-auto bg-cover bg-center bg-fixed"
-        style={{ backgroundImage: "url('/menu/fundo.png')" }}
-      >
-        <header className="sticky top-0 z-40 bg-[#f4f6fa]/80 backdrop-blur-xl">
+      <main className="relative min-w-0 flex-1 overflow-auto bg-[#f4f6fa]">
+        {(activeTab === "overview" || activeTab === "analytics" || activeTab === "documents") && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-x-0 top-0 z-0 overflow-hidden ${activeTab === "overview" ? "h-[780px] sm:h-[600px] lg:h-[470px] xl:h-[390px]" : activeTab === "analytics" ? "h-[640px] sm:h-[480px] lg:h-[380px] xl:h-[320px]" : "h-[700px] sm:h-[560px] lg:h-[450px] xl:h-[380px]"}`}
+          >
+            <img
+              src={activeTab === "overview" ? "/menu/banner.jpg" : activeTab === "analytics" ? "/menu/9cb476f9-d5ac-4776-b58b-d61599f1b21d.png" : "/menu/0184ec97-0d26-4837-b261-deec9aa9377b.png"}
+              alt=""
+              className={`h-full w-full object-cover object-top ${activeTab === "overview" ? "scale-105 blur-sm" : ""}`}
+            />
+          </div>
+        )}
+        <header className="sticky top-0 z-40 bg-transparent">
           <div className="px-4 py-5 md:px-8 md:py-6 flex items-end justify-between">
             <div className="flex items-center gap-4">
               <Button
@@ -1092,10 +1101,19 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="hidden items-center gap-3 md:flex">
-              <div className="flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-[#10182b] shadow-sm">
-                <Calendar className="h-5 w-5" />
-                Últimos 3 meses
-              </div>
+              {activeTab === "overview" && (
+                <Select value={trendPeriod} onValueChange={(value) => setTrendPeriod(value === "30" ? "30" : value === "90" ? "90" : "7")}>
+                  <SelectTrigger className="h-11 w-[180px] rounded-xl border-0 bg-white px-4 text-sm font-semibold text-[#10182b] shadow-sm">
+                    <Calendar className="h-5 w-5" />
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="7">Últimos 7 dias</SelectItem>
+                    <SelectItem value="30">Últimos 30 dias</SelectItem>
+                    <SelectItem value="90">Últimos 3 meses</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
               <button
                 className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#10182b] shadow-sm"
                 aria-label="Notificações"
@@ -1124,7 +1142,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        <div className="p-4 md:p-8">
+        <div className="relative z-10 p-4 md:p-8">
           {loading ? (
             <div className="flex items-center justify-center h-96">
               <div className="text-center">
@@ -1141,75 +1159,46 @@ export default function Dashboard() {
             <>
               {activeTab === "overview" && (
                 <div className="space-y-8">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent" />
-                      <div className="relative flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-gradient-to-br from-red-500 to-red-600 shadow-lg shadow-red-500/30 group-hover:scale-110 transition-transform duration-300">
-                          <AlertCircle className="w-6 h-6 text-white" />
-                        </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
+                    <Card className="relative min-h-[150px] overflow-hidden rounded-[18px] border-0 bg-[#101116] p-5 text-white shadow-[0_12px_30px_rgba(16,17,22,.22)] sm:col-span-2 xl:col-span-2">
+                      <img src="/menu/banner2.png" alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+                      <div className="relative z-10 flex h-full items-center gap-5">
+                        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#ed1c24] shadow-lg shadow-red-900/40">
+                          <Star className="h-8 w-8 fill-white text-white" />
+                        </span>
                         <div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Críticas</p>
-                          <p className="text-3xl font-bold text-red-600 dark:text-red-400">{getCriticalSurveys().length}</p>
+                          <p className="text-sm font-bold text-white/90">Satisfação Geral</p>
+                          <p className="mt-1 text-5xl font-black tracking-tight">
+                            {getOverallAverageScore()}<span className="text-2xl font-bold text-white/75">/10</span>
+                          </p>
+                          <p className="mt-1 text-xs font-medium text-white/80">Média de {surveys.length} pesquisas</p>
                         </div>
                       </div>
                     </Card>
 
-                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent" />
-                      <div className="relative flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 shadow-lg shadow-amber-500/30 group-hover:scale-110 transition-transform duration-300">
-                          <Clock className="w-6 h-6 text-white" />
+                    {[
+                      { label: "Críticas", value: getCriticalSurveys().length, detail: "Precisam de atenção", icon: AlertCircle, color: "bg-[#ed1c24]", valueColor: "text-[#b42318]" },
+                      { label: "Pendentes", value: getPendingSurveys().length, detail: "Aguardam tratamento", icon: Clock, color: "bg-[#f79009]", valueColor: "text-[#b54708]" },
+                      { label: "Resolvidas", value: getResolvedSurveys().length, detail: "Concluídas", icon: CheckCircle2, color: "bg-[#12b76a]", valueColor: "text-[#067647]" },
+                      { label: "Clientes", value: getTotalClients(), detail: "Clientes avaliados", icon: Users, color: "bg-[#7a5af8]", valueColor: "text-[#6941c6]" },
+                    ].map((metric) => (
+                      <Card key={metric.label} className="flex min-h-[150px] flex-col justify-between rounded-[16px] border-0 bg-white p-4 shadow-[0_8px_24px_rgba(36,56,89,.08)] sm:p-5">
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-sm font-bold text-[#344054]">{metric.label}</p>
+                          <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${metric.color} text-white shadow-sm`}>
+                            <metric.icon className="h-5 w-5" />
+                          </span>
                         </div>
                         <div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Pendentes</p>
-                          <p className="text-3xl font-bold text-amber-600 dark:text-amber-400">{getPendingSurveys().length}</p>
+                          <p className={`text-3xl font-black ${metric.valueColor}`}>{metric.value}</p>
+                          <p className="mt-1 text-xs font-medium text-[#667085]">{metric.detail}</p>
                         </div>
-                      </div>
-                    </Card>
-
-                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent" />
-                      <div className="relative flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-500/30 group-hover:scale-110 transition-transform duration-300">
-                          <CheckCircle2 className="w-6 h-6 text-white" />
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Resolvidas</p>
-                          <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">{getResolvedSurveys().length}</p>
-                        </div>
-                      </div>
-                    </Card>
-
-                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent" />
-                      <div className="relative flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30 group-hover:scale-110 transition-transform duration-300">
-                          <Users className="h-6 w-6 text-white" />
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Clientes</p>
-                          <p className="text-3xl font-bold text-violet-600 dark:text-violet-400">{getTotalClients()}</p>
-                        </div>
-                      </div>
-                    </Card>
-
-                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent" />
-                      <div className="relative flex items-center gap-4">
-                        <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg shadow-blue-500/30 group-hover:scale-110 transition-transform duration-300">
-                          <TrendingUp className="w-6 h-6 text-white" />
-                        </div>
-                        <div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Satisfação</p>
-                          <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">{getOverallAverageScore()}<span className="text-base font-medium text-slate-400">/10</span></p>
-                        </div>
-                      </div>
-                    </Card>
+                      </Card>
+                    ))}
                   </div>
 
                   {surveys.length > 0 && (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.4fr_1fr]">
                       <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
                         <div className="mb-3 flex items-center justify-between">
                         <h3 className="flex items-center gap-2 text-lg font-black text-[#202a3a]">
@@ -1299,53 +1288,51 @@ export default function Dashboard() {
                         </div>
                       </Card>
 
-                      <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
-                        <h3 className="mb-4 flex items-center gap-2 text-lg font-black text-[#202a3a]">
-                          <PieChartIcon className="h-5 w-5 text-[#ed1c24]" />
-                          Distribuição de Status
-                        </h3>
-                        <ResponsiveContainer width="100%" height={280}>
-                          <PieChart>
-                            <defs>
-                              <filter id="pieShadow" height="130%">
-                                <feDropShadow dx="0" dy="3" stdDeviation="3" floodOpacity="0.3"/>
-                              </filter>
-                            </defs>
-                            <Pie
-                              data={statusData}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius={65}
-                              outerRadius={100}
-                              paddingAngle={4}
-                              dataKey="value"
-                              labelLine={false}
-                              label={renderCustomizedLabel}
-                              animationBegin={0}
-                              animationDuration={1200}
-                              animationEasing="ease-out"
-                              style={{ filter: 'url(#pieShadow)' }}
-                            >
-                              {statusData.map((entry, index) => (
-                                <Cell 
-                                  key={`cell-${index}`} 
-                                  fill={entry.fill}
-                                  stroke="#fff"
-                                  strokeWidth={2}
-                                />
-                              ))}
-                            </Pie>
-                            <Tooltip content={<CustomPieTooltip />} />
-                          </PieChart>
-                        </ResponsiveContainer>
-                        <div className="flex justify-center gap-4 flex-wrap mt-2">
-                          {statusData.map((entry, index) => (
-                            <div key={index} className="flex items-center gap-2 px-3 py-1 rounded-full bg-muted/50">
-                              <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: entry.fill }} />
-                              <span className="text-sm text-muted-foreground">{entry.name}</span>
-                              <span className="font-bold text-foreground">{entry.value}</span>
+                      <Card className="relative overflow-hidden rounded-[18px] border-0 bg-[#101116] p-5 text-white shadow-[0_12px_30px_rgba(16,17,22,.22)]">
+                        <img src="/menu/banner1.png" alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+                        <div className="relative z-10">
+                          <h3 className="mb-2 flex items-center gap-2 text-lg font-black text-white">
+                            <PieChartIcon className="h-5 w-5 text-[#ff3038]" />
+                            Distribuição de Status
+                          </h3>
+                          <div className="relative">
+                            <ResponsiveContainer width="100%" height={260}>
+                              <PieChart>
+                                <Pie
+                                  data={statusData}
+                                  cx="50%"
+                                  cy="50%"
+                                  innerRadius={65}
+                                  outerRadius={100}
+                                  paddingAngle={4}
+                                  dataKey="value"
+                                  labelLine={false}
+                                  label={renderCustomizedLabel}
+                                  animationBegin={0}
+                                  animationDuration={1200}
+                                  animationEasing="ease-out"
+                                >
+                                  {statusData.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={entry.fill} stroke="#fff" strokeWidth={2} />
+                                  ))}
+                                </Pie>
+                                <Tooltip content={<CustomPieTooltip />} />
+                              </PieChart>
+                            </ResponsiveContainer>
+                            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                              <span className="text-4xl font-black text-white">{surveys.length}</span>
+                              <span className="text-xs font-medium text-white/75">Pesquisas</span>
                             </div>
-                          ))}
+                          </div>
+                          <div className="mt-1 flex flex-wrap justify-center gap-2">
+                            {statusData.map((entry, index) => (
+                              <div key={index} className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5">
+                                <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.fill }} />
+                                <span className="text-xs font-medium text-white/80">{entry.name}</span>
+                                <span className="text-xs font-black text-white">{entry.value}</span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       </Card>
                     </div>
