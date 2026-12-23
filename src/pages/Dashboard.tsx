@@ -1185,7 +1185,7 @@ export default function Dashboard() {
                       <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent" />
                       <div className="relative flex items-center gap-4">
                         <div className="p-3 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30 group-hover:scale-110 transition-transform duration-300">
-                          <Users className="w-6 w-6 text-white" />
+                          <Users className="h-6 w-6 text-white" />
                         </div>
                         <div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">Clientes</p>
@@ -1512,12 +1512,12 @@ export default function Dashboard() {
                         </Card>
                       )})
                     ) : (
-                      <Card className="p-16 text-center bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
-                        <div className="p-4 bg-slate-100 dark:bg-slate-700 rounded-full w-fit mx-auto mb-4">
-                          <FileText className="w-12 h-12 text-slate-400" />
+                      <Card className="rounded-[16px] border border-[#e4e7ec] bg-white p-12 text-center shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#fff1f2]">
+                          <FileText className="h-7 w-7 text-[#c91f2b]" />
                         </div>
-                        <h3 className="text-lg font-bold text-slate-700 dark:text-slate-300 mb-2">Nenhuma pesquisa encontrada</h3>
-                        <p className="text-slate-500">Tente ajustar seus filtros de busca</p>
+                        <h3 className="mb-2 text-lg font-black text-[#202a3a]">Nenhuma pesquisa encontrada</h3>
+                        <p className="text-sm text-[#667085]">Tente ajustar seus filtros de busca.</p>
                       </Card>
                     )}
                   </div>
