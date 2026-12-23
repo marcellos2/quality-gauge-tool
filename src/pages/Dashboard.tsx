@@ -16,7 +16,8 @@ import {
   Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User, 
   FileDown, Search, Filter, Trash2, Users, Target,
   PieChart as PieChartIcon, Activity, AlertTriangle, Eye, FolderOpen, Printer,
-  Bell, ChevronDown, Lightbulb, CircleCheck, Building2, Mail, Star
+  Bell, ChevronDown, Lightbulb, CircleCheck, Building2, Mail, Star, LayoutGrid,
+  Package, BookOpen, Link2, Info, Headphones
 } from "lucide-react";
 import { 
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, 
@@ -1058,15 +1059,15 @@ export default function Dashboard() {
       </aside>
 
       <main className="relative min-w-0 flex-1 overflow-auto bg-[#f4f6fa]">
-        {(activeTab === "overview" || activeTab === "analytics" || activeTab === "documents") && (
+        {activeTab === "overview" && (
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 top-0 z-0 overflow-hidden ${activeTab === "overview" ? "h-[780px] sm:h-[600px] lg:h-[470px] xl:h-[390px]" : activeTab === "analytics" ? "h-[640px] sm:h-[480px] lg:h-[380px] xl:h-[320px]" : "h-[700px] sm:h-[560px] lg:h-[450px] xl:h-[380px]"}`}
+            className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[600px] overflow-hidden sm:h-[440px] lg:h-[340px] xl:h-[280px]"
           >
             <img
-              src={activeTab === "overview" ? "/menu/banner.jpg" : activeTab === "analytics" ? "/menu/9cb476f9-d5ac-4776-b58b-d61599f1b21d.png" : "/menu/0184ec97-0d26-4837-b261-deec9aa9377b.png"}
+              src="/menu/banner.jpg"
               alt=""
-              className={`h-full w-full object-cover object-top ${activeTab === "overview" ? "scale-105 blur-sm" : ""}`}
+              className="h-full w-full scale-105 object-cover object-top blur-sm"
             />
           </div>
         )}
@@ -1082,7 +1083,7 @@ export default function Dashboard() {
               >
                 <Menu className="h-5 w-5" />
               </Button>
-              <div>
+              <div className={activeTab === "surveys" || activeTab === "settings" ? "border-l-4 border-[#c91f2b] pl-4" : ""}>
                 <h1 className="text-3xl font-black text-[#10182b] md:text-[38px]">
                   {activeTab === "surveys" ? "Pesquisas de Satisfação" : activeTab === "analytics" ? "Análises" : activeTab === "documents" ? "Documentos" : activeTab === "settings" ? "Configurações" : "Olá, seja bem-vindo!"}
                 </h1>
@@ -1393,9 +1394,10 @@ export default function Dashboard() {
                       { label: "Clientes Avaliados", value: getTotalClients(), icon: Users, color: "bg-[#8350ed]", text: "text-[#101828]" },
                       { label: "Satisfação Média", value: getOverallAverageScore(), icon: Target, color: "bg-[#2877e8]", text: "text-[#101828]", suffix: "/10" },
                     ].map((metric) => (
-                      <Card key={metric.label} className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
-                        <div className="flex items-center gap-4">
-                          <span className={`flex h-14 w-14 items-center justify-center rounded-xl ${metric.color} text-white shadow-lg`}>
+                      <Card key={metric.label} className="relative overflow-hidden rounded-[16px] border border-[#e7eaf0] bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.10)]">
+                        <span aria-hidden="true" className={`pointer-events-none absolute -bottom-7 -right-5 h-24 w-36 rounded-tl-[100%] opacity-[0.08] ${metric.color}`} />
+                        <div className="relative flex items-center gap-4">
+                          <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${metric.color} text-white shadow-[0_5px_12px_rgba(16,24,40,.16)]`}>
                             <metric.icon className="h-6 w-6" />
                           </span>
                           <div>
@@ -1403,24 +1405,24 @@ export default function Dashboard() {
                             <p className={`text-3xl font-black ${metric.text}`}>{metric.value}<span className="text-base font-bold text-slate-500">{metric.suffix}</span></p>
                           </div>
                         </div>
-                        <p className="mt-4 text-xs font-semibold text-emerald-700">↑ Dados atualizados</p>
+                        <p className="relative mt-2 text-xs font-semibold text-emerald-700">↑ Dados atualizados</p>
                       </Card>
                     ))}
                   </div>
 
-                  <Card className="rounded-[18px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
-                    <div className="flex flex-col md:flex-row gap-4">
-                      <div className="flex-1 relative">
+                  <Card className="rounded-[18px] border border-[#e7eaf0] bg-white/95 p-3 shadow-[0_8px_24px_rgba(36,56,89,.10)] sm:p-4">
+                    <div className="flex flex-col gap-3 lg:flex-row">
+                      <div className="relative min-w-0 flex-1">
                         <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                         <Input
                           placeholder="Buscar por cliente, empresa ou email..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
-                          className="h-12 rounded-xl border-0 bg-[#f7f8fb] pl-12 text-base text-[#202a3a] placeholder:text-[#8992a3] focus-visible:ring-2 focus-visible:ring-red-500/30"
+                          className="h-12 rounded-xl border border-[#eaecf0] bg-white pl-12 text-base text-[#202a3a] shadow-sm placeholder:text-[#8992a3] focus-visible:ring-2 focus-visible:ring-red-500/30"
                         />
                       </div>
                       <Select value={statusFilter} onValueChange={setStatusFilter}>
-                        <SelectTrigger className="h-12 w-full rounded-xl border-0 bg-[#f7f8fb] md:w-52">
+                        <SelectTrigger className="h-12 w-full rounded-xl border border-[#eaecf0] bg-white shadow-sm lg:w-48">
                           <Filter className="mr-2 h-4 w-4 text-slate-500" />
                           <SelectValue placeholder="Filtrar por status" />
                         </SelectTrigger>
@@ -1432,7 +1434,7 @@ export default function Dashboard() {
                         </SelectContent>
                       </Select>
                       <Select value={surveyDateRange} onValueChange={(value) => setSurveyDateRange(value === "30" ? "30" : value === "90" ? "90" : "all")}>
-                        <SelectTrigger className="h-12 w-full rounded-xl border-0 bg-[#f7f8fb] md:w-48" aria-label="Filtrar por período">
+                        <SelectTrigger className="h-12 w-full rounded-xl border border-[#eaecf0] bg-white shadow-sm lg:w-48" aria-label="Filtrar por período">
                           <Calendar className="mr-2 h-4 w-4 text-slate-500" />
                           <SelectValue />
                         </SelectTrigger>
@@ -1445,107 +1447,142 @@ export default function Dashboard() {
                     </div>
                   </Card>
 
-                  <div className="flex items-center justify-between px-1">
-                    <p className="text-sm font-medium text-[#667085]">
-                      Mostrando{" "}
-                      <span className="font-bold text-[#101828]">{filteredSurveys.length ? (surveyPage - 1) * surveysPerPage + 1 : 0} a {Math.min(surveyPage * surveysPerPage, filteredSurveys.length)}</span>
-                      {" "}de <span className="font-bold text-[#101828]">{filteredSurveys.length}</span> pesquisas
-                    </p>
-                  </div>
+                  <nav className="flex flex-wrap items-center gap-2 px-1" aria-label="Filtrar pesquisas por status">
+                    {[
+                      { value: "all", label: "Todas as Pesquisas" },
+                      { value: "critical", label: "Críticas" },
+                      { value: "pending", label: "Pendentes" },
+                      { value: "resolved", label: "Resolvidas" },
+                    ].map((tab) => (
+                      <button
+                        key={tab.value}
+                        type="button"
+                        onClick={() => setStatusFilter(tab.value)}
+                        aria-pressed={statusFilter === tab.value}
+                        className={`rounded-full border px-5 py-2.5 text-sm font-semibold shadow-sm transition-colors ${statusFilter === tab.value ? "border-[#c91f2b] bg-[#c91f2b] text-white shadow-[0_4px_12px_rgba(201,31,43,.22)]" : "border-[#e4e7ec] bg-white/95 text-[#344054] hover:border-[#c91f2b]/40 hover:text-[#c91f2b]"}`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </nav>
 
-                  <div className="space-y-3">
-                    {filteredSurveys.length > 0 ? (
-                      paginatedSurveys.map((survey) => {
-                        const realStatus = getSurveyRealStatus(survey);
-                        return (
-                        <Card key={survey.id} className="group overflow-hidden rounded-[16px] border-0 bg-white shadow-[0_6px_20px_rgba(36,56,89,.08)] transition-all hover:-translate-y-0.5 hover:shadow-lg">
-                          <div className="flex min-h-[96px]">
-                            <span className={`w-2 shrink-0 ${realStatus === "critical" ? "bg-[#f79009]" : realStatus === "resolved" ? "bg-[#22b573]" : "bg-[#2e7cf6]"}`} />
-                            <div className="grid min-w-0 flex-1 grid-cols-1 items-center gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.35fr)_150px_150px_150px_auto]">
-                              <button type="button" className="min-w-0 text-left" onClick={() => handleViewSurvey(survey)}>
-                                <span className="block truncate text-lg font-black text-[#101828]">{survey.client_name}</span>
-                                <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#475467]">
-                                  <span className="inline-flex items-center gap-1.5"><Building2 className="h-4 w-4 shrink-0 text-[#667085]" />{survey.company}</span>
-                                  <span className="inline-flex min-w-0 items-center gap-1.5"><Mail className="h-4 w-4 shrink-0 text-[#667085]" /><span className="truncate">{survey.client_email}</span></span>
-                                </span>
-                              </button>
-                              <div className="flex items-center gap-2 text-sm font-semibold text-[#475467]">
-                                <Calendar className="h-4 w-4 text-[#667085]" />
-                                {new Date(survey.created_at).toLocaleDateString("pt-BR")}
-                              </div>
-                              <div className={`rounded-xl px-4 py-2 text-center ${survey.overall_score >= 8 ? "bg-[#e7f8ef] text-[#067647]" : survey.overall_score >= 6 ? "bg-[#fff4e5] text-[#b54708]" : "bg-[#fff0f0] text-[#b42318]"}`}>
-                                <span className="block text-xs font-semibold">Nota</span>
-                                <span className="text-xl font-black">{survey.overall_score?.toFixed(1)}<span className="text-xs">/10</span></span>
-                              </div>
-                              <div>
-                                <span className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold ${realStatus === "resolved" ? "bg-[#e7f8ef] text-[#067647]" : realStatus === "critical" ? "bg-[#fff0f0] text-[#b42318]" : "bg-[#fff4e5] text-[#b54708]"}`}>
-                                  {realStatus === "resolved" ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
-                                  {realStatus === "resolved" ? "Resolvido" : realStatus === "critical" ? "Crítica" : "Pendente"}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-xl text-[#344054] hover:bg-slate-100" onClick={() => handleViewSurvey(survey)} title="Ver pesquisa" aria-label="Ver pesquisa">
-                                  <Eye className="h-5 w-5" />
-                                </Button>
-                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-xl text-[#344054] hover:bg-slate-100" onClick={(e) => handlePrintSurvey(survey, e)} title="Imprimir pesquisa" aria-label="Imprimir pesquisa">
-                                  <Printer className="h-5 w-5" />
-                                </Button>
-                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-xl text-[#344054] hover:bg-red-50 hover:text-red-600" onClick={() => setSurveyToDelete(survey)} title="Excluir pesquisa" aria-label="Excluir pesquisa">
-                                  <Trash2 className="h-5 w-5" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        </Card>
-                      )})
-                    ) : (
-                      <Card className="rounded-[16px] border border-[#e4e7ec] bg-white p-12 text-center shadow-[0_8px_24px_rgba(36,56,89,.08)]">
-                        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#fff1f2]">
-                          <FileText className="h-7 w-7 text-[#c91f2b]" />
-                        </div>
-                        <h3 className="mb-2 text-lg font-black text-[#202a3a]">Nenhuma pesquisa encontrada</h3>
-                        <p className="text-sm text-[#667085]">Tente ajustar seus filtros de busca.</p>
-                      </Card>
-                    )}
-                  </div>
-                  {totalSurveyPages > 1 && (
-                    <nav className="flex items-center justify-end gap-2" aria-label="Paginação das pesquisas">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="h-10 w-10 rounded-xl border-0 bg-white shadow-sm"
-                        disabled={surveyPage === 1}
-                        onClick={() => setSurveyPage((page) => Math.max(1, page - 1))}
-                        aria-label="Página anterior"
-                      >
-                        <ArrowLeft className="h-4 w-4" />
-                      </Button>
-                      {Array.from({ length: totalSurveyPages }, (_, index) => index + 1).map((page) => (
-                        <Button
-                          key={page}
-                          type="button"
-                          variant="outline"
-                          className={`h-10 min-w-10 rounded-xl border-0 shadow-sm ${surveyPage === page ? "bg-[#c91f2b] text-white hover:bg-[#b91c1c]" : "bg-white text-[#344054]"}`}
-                          onClick={() => setSurveyPage(page)}
-                          aria-current={surveyPage === page ? "page" : undefined}
-                        >
-                          {page}
-                        </Button>
-                      ))}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="h-10 w-10 rounded-xl border-0 bg-white shadow-sm"
-                        disabled={surveyPage === totalSurveyPages}
-                        onClick={() => setSurveyPage((page) => Math.min(totalSurveyPages, page + 1))}
-                        aria-label="Próxima página"
-                      >
-                        <ChevronDown className="h-4 w-4 -rotate-90" />
-                      </Button>
-                    </nav>
-                  )}
+                  <Card className="overflow-hidden rounded-[18px] border border-[#e7eaf0] bg-white/95 shadow-[0_8px_24px_rgba(36,56,89,.10)]">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[900px] border-collapse text-left">
+                        <thead className="bg-[#f8f9fb] text-xs font-bold uppercase tracking-wide text-[#475467]">
+                          <tr>
+                            <th className="px-6 py-4">Cliente</th>
+                            <th className="px-6 py-4">Empresa / E-mail</th>
+                            <th className="px-6 py-4">Data</th>
+                            <th className="px-6 py-4">Nota</th>
+                            <th className="px-6 py-4">Status</th>
+                            <th className="px-6 py-4 text-right">Ações</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#eaecf0]">
+                          {paginatedSurveys.map((survey) => {
+                            const realStatus = getSurveyRealStatus(survey);
+                            return (
+                              <tr key={survey.id} className="transition-colors hover:bg-[#fafbfc]">
+                                <td className="px-6 py-4">
+                                  <button type="button" className="max-w-[220px] truncate text-left font-bold text-[#101828] hover:text-[#c91f2b]" onClick={() => handleViewSurvey(survey)}>
+                                    {survey.client_name}
+                                  </button>
+                                </td>
+                                <td className="px-6 py-4">
+                                  <span className="block max-w-[260px] truncate font-medium text-[#344054]">{survey.company || "—"}</span>
+                                  <span className="mt-1 block max-w-[260px] truncate text-xs text-[#667085]">{survey.client_email || "—"}</span>
+                                </td>
+                                <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-[#475467]">
+                                  {new Date(survey.created_at).toLocaleDateString("pt-BR")}
+                                </td>
+                                <td className="px-6 py-4">
+                                  <span className={`inline-flex rounded-full px-3 py-1.5 text-sm font-bold ${survey.overall_score >= 8 ? "bg-[#e7f8ef] text-[#067647]" : survey.overall_score >= 6 ? "bg-[#fff4e5] text-[#b54708]" : "bg-[#fff0f0] text-[#b42318]"}`}>
+                                    {Number(survey.overall_score ?? 0).toFixed(1)}<span className="ml-0.5 text-xs">/10</span>
+                                  </span>
+                                </td>
+                                <td className="px-6 py-4">
+                                  <span className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${realStatus === "resolved" ? "bg-[#e7f8ef] text-[#067647]" : realStatus === "critical" ? "bg-[#fff0f0] text-[#b42318]" : "bg-[#fff4e5] text-[#b54708]"}`}>
+                                    <span className={`h-2 w-2 rounded-full ${realStatus === "resolved" ? "bg-[#12a150]" : realStatus === "critical" ? "bg-[#e04444]" : "bg-[#f79009]"}`} />
+                                    {realStatus === "resolved" ? "Resolvido" : realStatus === "critical" ? "Crítica" : "Pendente"}
+                                  </span>
+                                </td>
+                                <td className="px-6 py-3">
+                                  <div className="flex justify-end gap-1">
+                                    <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#344054] hover:bg-slate-100" onClick={() => handleViewSurvey(survey)} title="Ver pesquisa" aria-label={`Ver pesquisa de ${survey.client_name}`}>
+                                      <Eye className="h-4 w-4" />
+                                    </Button>
+                                    <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#344054] hover:bg-slate-100" onClick={(e) => handlePrintSurvey(survey, e)} title="Imprimir pesquisa" aria-label={`Imprimir pesquisa de ${survey.client_name}`}>
+                                      <Printer className="h-4 w-4" />
+                                    </Button>
+                                    <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#344054] hover:bg-red-50 hover:text-red-600" onClick={() => setSurveyToDelete(survey)} title="Excluir pesquisa" aria-label={`Excluir pesquisa de ${survey.client_name}`}>
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          {paginatedSurveys.length === 0 && (
+                            <tr>
+                              <td colSpan={6} className="px-6 py-14 text-center">
+                                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#fff1f2]">
+                                  <FileText className="h-7 w-7 text-[#c91f2b]" />
+                                </div>
+                                <h3 className="mb-2 text-lg font-black text-[#202a3a]">Nenhuma pesquisa encontrada</h3>
+                                <p className="text-sm text-[#667085]">Tente ajustar seus filtros de busca.</p>
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="flex flex-col gap-3 border-t border-[#eaecf0] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                      <p className="text-sm font-medium text-[#667085]">
+                        Mostrando{" "}
+                        <span className="font-bold text-[#101828]">{filteredSurveys.length ? (surveyPage - 1) * surveysPerPage + 1 : 0} a {Math.min(surveyPage * surveysPerPage, filteredSurveys.length)}</span>
+                        {" "}de <span className="font-bold text-[#101828]">{filteredSurveys.length}</span> pesquisas
+                      </p>
+                      {totalSurveyPages > 1 && (
+                        <nav className="flex items-center justify-end gap-2" aria-label="Paginação das pesquisas">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-9 w-9 rounded-xl border-0 bg-white shadow-sm"
+                            disabled={surveyPage === 1}
+                            onClick={() => setSurveyPage((page) => Math.max(1, page - 1))}
+                            aria-label="Página anterior"
+                          >
+                            <ArrowLeft className="h-4 w-4" />
+                          </Button>
+                          {Array.from({ length: totalSurveyPages }, (_, index) => index + 1).map((page) => (
+                            <Button
+                              key={page}
+                              type="button"
+                              variant="outline"
+                              className={`h-9 min-w-9 rounded-xl border-0 px-3 shadow-sm ${surveyPage === page ? "bg-[#c91f2b] text-white hover:bg-[#b91c1c]" : "bg-white text-[#344054]"}`}
+                              onClick={() => setSurveyPage(page)}
+                              aria-current={surveyPage === page ? "page" : undefined}
+                            >
+                              {page}
+                            </Button>
+                          ))}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-9 w-9 rounded-xl border-0 bg-white shadow-sm"
+                            disabled={surveyPage === totalSurveyPages}
+                            onClick={() => setSurveyPage((page) => Math.min(totalSurveyPages, page + 1))}
+                            aria-label="Próxima página"
+                          >
+                            <ChevronDown className="h-4 w-4 -rotate-90" />
+                          </Button>
+                        </nav>
+                      )}
+                    </div>
+                  </Card>
                 </div>
               )}
 
@@ -1829,12 +1866,13 @@ export default function Dashboard() {
 
               {activeTab === "settings" && (
                 <div className="space-y-5">
-                  <Card className="relative overflow-hidden rounded-[18px] border border-[#f5bfc7] bg-gradient-to-r from-[#ffe5e9] via-[#f7f5fa] to-[#e9edf7] p-6 shadow-[0_8px_24px_rgba(36,56,89,.08)] md:p-8">
-                    <div className="flex items-center gap-5">
-                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#ed1c24] text-white shadow-lg shadow-red-500/25">
-                        <Download className="h-8 w-8" />
+                  <Card className="relative overflow-hidden rounded-[18px] border border-[#f3adb8] bg-gradient-to-r from-[#fff0f2] via-[#ffe3e8] to-[#f8d3db] p-5 shadow-[0_8px_24px_rgba(36,56,89,.10)] sm:p-6 md:p-8">
+                    <FolderOpen aria-hidden="true" className="pointer-events-none absolute -bottom-8 right-8 h-28 w-28 text-[#ed1c24]/15 sm:right-16 sm:h-36 sm:w-36" />
+                    <div className="relative flex items-center gap-4 sm:gap-5">
+                      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#ed1c24] text-white shadow-lg shadow-red-500/25 sm:h-16 sm:w-16">
+                        <Download className="h-7 w-7 sm:h-8 sm:w-8" />
                       </span>
-                      <div>
+                      <div className="min-w-0">
                         <h2 className="text-xl font-black text-[#101828] md:text-2xl">Arquivos sempre à mão</h2>
                         <p className="mt-1 max-w-2xl text-sm text-[#344054] md:text-base">Baixe formulários, modelos e relatórios do sistema de forma rápida e segura.</p>
                       </div>
@@ -1844,18 +1882,20 @@ export default function Dashboard() {
                   <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                     <div className="flex flex-wrap gap-2">
                       {([
-                        ["all", "Todos"],
-                        ["forms", "Formulários"],
-                        ["models", "Modelos"],
-                        ["reports", "Relatórios"],
-                        ["manuals", "Manuais"],
-                      ] as const).map(([category, label]) => (
+                        ["all", "Todos", LayoutGrid],
+                        ["forms", "Formulários", FileText],
+                        ["models", "Modelos", Package],
+                        ["reports", "Relatórios", BarChart3],
+                        ["manuals", "Manuais", BookOpen],
+                      ] as const).map(([category, label, Icon]) => (
                         <button
                           key={category}
                           type="button"
                           onClick={() => setSettingsCategory(category)}
-                          className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-all ${settingsCategory === category ? "bg-[#c91f2b] text-white shadow-md shadow-red-500/20" : "bg-white text-[#344054] shadow-sm hover:bg-[#fff1f2]"}`}
+                          aria-pressed={settingsCategory === category}
+                          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-all ${settingsCategory === category ? "border-[#c91f2b] bg-[#c91f2b] text-white shadow-md shadow-red-500/20" : "border-[#e4e7ec] bg-white/95 text-[#344054] shadow-sm hover:border-[#f3b4bd] hover:bg-[#fff8f9]"}`}
                         >
+                          <Icon className="h-4 w-4" />
                           {label}
                         </button>
                       ))}
@@ -1866,7 +1906,7 @@ export default function Dashboard() {
                         value={settingsSearchTerm}
                         onChange={(event) => setSettingsSearchTerm(event.target.value)}
                         placeholder="Buscar por nome do arquivo..."
-                        className="h-12 rounded-xl border border-[#e4e7ec] bg-white pl-12 text-[#202a3a]"
+                        className="h-12 rounded-xl border border-[#e4e7ec] bg-white/95 pl-12 text-[#202a3a] shadow-sm"
                       />
                     </div>
                   </div>
@@ -1874,18 +1914,21 @@ export default function Dashboard() {
                   <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_250px]">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
                       {filteredSettingsResources.map((resource) => (
-                          <Card key={resource.name} className="flex min-h-[190px] flex-col justify-between rounded-[16px] border-0 bg-white p-5 shadow-[0_6px_20px_rgba(36,56,89,.08)] transition-all hover:-translate-y-0.5 hover:shadow-lg">
+                          <Card key={resource.name} className="flex min-h-[174px] flex-col justify-between rounded-[16px] border border-[#eaecf0] bg-white/95 p-4 shadow-[0_6px_20px_rgba(36,56,89,.08)] transition-all hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
                             <div className="flex items-start gap-4">
-                              <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-sm font-black text-white shadow-md ${resource.type === "PDF" ? "bg-[#f0445b]" : resource.type === "XLSX" ? "bg-[#12a76a]" : "bg-[#2877e8]"}`}>
-                                {resource.type}
+                              <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${resource.type === "PDF" ? "bg-[#f0445b]" : resource.type === "XLSX" ? "bg-[#12a76a]" : "bg-[#2877e8]"}`}>
+                                {resource.action === "link" ? <Link2 className="h-6 w-6" /> : resource.type === "XLSX" ? <span className="text-xs font-black">XLSX</span> : <FileDown className="h-6 w-6" />}
                               </span>
-                              <div>
+                              <div className="min-w-0">
                                 <h3 className="font-black text-[#101828]">{resource.name}</h3>
                                 <p className="mt-1 text-sm leading-5 text-[#475467]">{resource.description}</p>
                               </div>
                             </div>
                             <div className="mt-5 flex items-center justify-between border-t border-[#eaecf0] pt-3">
-                              <span className="text-xs font-medium text-[#667085]">Disponível agora</span>
+                              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475467]">
+                                <span className="h-2.5 w-2.5 rounded-full bg-[#2da44e]" />
+                                Disponível agora
+                              </span>
                               <Button
                                 type="button"
                                 size="sm"
@@ -1903,10 +1946,10 @@ export default function Dashboard() {
                                     setExportDialogFormat("pdf");
                                   }
                                 }}
-                                className="rounded-xl border-[#d0d5dd] font-bold text-[#344054] hover:border-[#ed1c24] hover:text-[#c91f2b]"
+                                className="rounded-xl border-[#d0d5dd] font-bold text-[#101828] shadow-sm hover:border-[#ed1c24] hover:text-[#c91f2b]"
                               >
                                 {resource.action === "template" ? "Ver modelo" : resource.action === "link" ? "Copiar link" : "Baixar"}
-                                {resource.action === "link" ? <FileText className="ml-2 h-4 w-4" /> : <Download className="ml-2 h-4 w-4" />}
+                                {resource.action === "link" ? <Link2 className="ml-2 h-4 w-4" /> : <Download className="ml-2 h-4 w-4" />}
                               </Button>
                             </div>
                           </Card>
@@ -1917,31 +1960,35 @@ export default function Dashboard() {
                         </Card>
                       )}
                     </div>
-                    <Card className="rounded-[16px] border border-[#e4e7ec] bg-white p-5 shadow-sm">
+                    <Card className="rounded-[16px] border border-[#e4e7ec] bg-white/95 p-5 shadow-[0_6px_20px_rgba(36,56,89,.08)]">
                       <div className="flex items-center gap-2 text-lg font-black text-[#101828]">
-                        <Eye className="h-5 w-5" />
+                        <Info className="h-5 w-5" />
                         Informações
                       </div>
                       <p className="mt-3 text-sm leading-6 text-[#475467]">Os arquivos disponíveis são gerados pelo sistema ou direcionam para recursos ativos.</p>
                       <div className="my-5 border-t border-[#eaecf0]" />
                       <div className="flex items-center gap-2 font-bold text-[#101828]">
-                        <AlertCircle className="h-5 w-5 text-[#ed1c24]" />
+                        <Headphones className="h-5 w-5 text-[#ed1c24]" />
                         Suporte
                       </div>
                       <p className="mt-2 text-sm text-[#475467]">Em caso de dúvidas, entre em contato com o administrador do sistema.</p>
-                      <Button type="button" variant="outline" className="mt-4 rounded-full border-[#ed1c24] text-[#c91f2b] hover:bg-[#fff1f2]" onClick={() => toast.info("Entre em contato com o administrador do sistema.")}>
+                      <Button type="button" variant="outline" className="mt-4 w-full rounded-full border-[#ed1c24] text-[#c91f2b] hover:bg-[#fff1f2]" onClick={() => toast.info("Entre em contato com o administrador do sistema.")}>
+                        <Headphones className="mr-2 h-4 w-4" />
                         Falar com suporte →
                       </Button>
                     </Card>
                   </div>
 
-                  <Card className="p-8 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
-                    <h3 className="mb-4 text-lg font-black text-[#101828]">Visão do sistema</h3>
+                  <Card className="rounded-[18px] border border-[#e7eaf0] bg-white/95 p-4 shadow-[0_8px_24px_rgba(36,56,89,.10)] sm:p-5">
+                    <h3 className="mb-4 flex items-center gap-2 text-lg font-black text-[#101828]">
+                      <BarChart3 className="h-5 w-5 text-[#ed1c24]" />
+                      Visão do sistema
+                    </h3>
                     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                       {[
-                        { label: "Total de pesquisas", value: surveys.length },
-                        { label: "Clientes únicos", value: getTotalClients() },
-                        { label: "Itens resolvidos", value: allSurveyItems.filter((item) => item.resolved_at).length },
+                        { label: "Total de pesquisas", value: surveys.length, icon: Search, color: "bg-[#dbeafe] text-[#1463c6]" },
+                        { label: "Clientes únicos", value: getTotalClients(), icon: Users, color: "bg-[#e9eaf0] text-[#344054]" },
+                        { label: "Testes resolvidos", value: allSurveyItems.filter((item) => item.resolved_at).length, icon: CircleCheck, color: "bg-[#dcfce7] text-[#219653]" },
                         {
                           label: "Críticos pendentes",
                           value: allSurveyItems.filter((item) =>
@@ -1949,11 +1996,18 @@ export default function Dashboard() {
                             !isBinaryQuestion(item.question_text) &&
                             normalizeRating(item.rating) === 2.5
                           ).length,
+                          icon: AlertTriangle,
+                          color: "bg-[#ffedd5] text-[#f97316]",
                         },
                       ].map((stat) => (
-                        <div key={stat.label} className="rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4">
-                          <p className="text-2xl font-black text-[#101828]">{stat.value}</p>
-                          <p className="mt-1 text-sm font-medium text-[#667085]">{stat.label}</p>
+                        <div key={stat.label} className="flex min-w-0 items-center gap-3 rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-3 sm:p-4">
+                          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${stat.color}`}>
+                            <stat.icon className="h-6 w-6" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-2xl font-black text-[#101828]">{stat.value}</p>
+                            <p className="text-sm font-medium text-[#667085]">{stat.label}</p>
+                          </div>
                         </div>
                       ))}
                     </div>

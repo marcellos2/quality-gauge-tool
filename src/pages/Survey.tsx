@@ -476,11 +476,11 @@ export default function Survey() {
                           2.5: tristeGif,
                         };
 
-                        const colorMap: Record<number, string> = {
-                          10: "from-green-600 to-green-700",
-                          8: "from-green-500 to-green-600",
-                          6: "from-yellow-500 to-yellow-600",
-                          2.5: "from-red-600 to-red-700",
+                        const selectedBorderMap: Record<number, string> = {
+                          10: "border-green-500 shadow-lg shadow-green-500/30",
+                          8: "border-emerald-500 shadow-lg shadow-emerald-500/30",
+                          6: "border-yellow-500 shadow-lg shadow-yellow-500/30",
+                          2.5: "border-red-500 shadow-lg shadow-red-500/30",
                         };
                         
                         return (
@@ -495,28 +495,20 @@ export default function Survey() {
                             <div
                               className={`
                                 w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center
-                                rounded-full overflow-hidden
+                                rounded-full overflow-hidden border-4 border-transparent
                                 transition-all duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)]
                                 ${isSelected ? 'scale-[1.3]' : ''}
                                 ${isHovered && !isSelected ? 'scale-110' : ''}
-                                ${!isHovered && !isSelected ? 'scale-90 opacity-60' : ''}
+                                ${!isHovered && !isSelected ? 'scale-90' : ''}
+                                ${isSelected ? selectedBorderMap[option.value] : isHovered ? 'border-gray-300' : ''}
                               `}
                             >
                               <img 
                                 src={gifMap[option.value]}
                                 alt={option.label}
-                                className="w-full h-full object-cover pointer-events-none transition-all duration-700"
-                                style={{
-                                  filter: isSelected || isHovered 
-                                    ? 'grayscale(0%) brightness(1.2) contrast(1.1) saturate(1.2) drop-shadow(0 0 15px rgba(0,0,0,0.3))' 
-                                    : 'grayscale(0%) brightness(1) contrast(1.05) saturate(1.1)',
-                                }}
+                                className="h-full w-full object-cover pointer-events-none"
                               />
                             </div>
-
-                            {isSelected && (
-                              <div className={`absolute inset-0 bg-gradient-to-r ${colorMap[option.value]} opacity-15 blur-2xl rounded-full`} />
-                            )}
 
                             <p className={`
                               text-xs sm:text-sm font-semibold mt-3 text-center transition-all duration-500
