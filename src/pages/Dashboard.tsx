@@ -14,12 +14,13 @@ import { toast } from "sonner";
 import { 
   LogOut, AlertCircle, Clock, CheckCircle2, BarChart3, Home, FileText, 
   Settings, ArrowLeft, Menu, X, TrendingUp, Download, Calendar, User, 
-  FileSpreadsheet, FileDown, Search, Filter, Trash2, Users, Target,
-  PieChart as PieChartIcon, Activity, AlertTriangle, Eye, FolderOpen, Printer
+  FileDown, Search, Filter, Trash2, Users, Target,
+  PieChart as PieChartIcon, Activity, AlertTriangle, Eye, FolderOpen, Printer,
+  Bell, ChevronDown, Lightbulb, CircleCheck, Building2, Mail
 } from "lucide-react";
 import { 
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, 
-  CartesianGrid, Tooltip, Legend, ResponsiveContainer, RadialBarChart, RadialBar,
+  CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   AreaChart, Area
 } from 'recharts';
 import {
@@ -168,7 +169,18 @@ export default function Dashboard() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [exportFilter, setExportFilter] = useState<ExportFilter>('all');
+  const [exportDialogFormat, setExportDialogFormat] = useState<"excel" | "pdf" | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [trendPeriod, setTrendPeriod] = useState<"7" | "30" | "90">("7");
+  const [surveyPage, setSurveyPage] = useState(1);
+  const [surveyDateRange, setSurveyDateRange] = useState<"all" | "90" | "30">("all");
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [departmentMetric, setDepartmentMetric] = useState<"score" | "quantity" | "percentage">("score");
+  const [documentsTab, setDocumentsTab] = useState<"mine" | "models" | "history">("models");
+  const [documentSearchTerm, setDocumentSearchTerm] = useState("");
+  const [settingsCategory, setSettingsCategory] = useState<"all" | "forms" | "models" | "reports" | "manuals">("all");
+  const [settingsSearchTerm, setSettingsSearchTerm] = useState("");
+  const surveyTemplateButtonRef = useRef<HTMLButtonElement>(null);
   
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -176,6 +188,10 @@ export default function Dashboard() {
   
   const [surveyToDelete, setSurveyToDelete] = useState<SurveyResponse | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    setSurveyPage(1);
+  }, [searchTerm, statusFilter, surveyDateRange]);
 
   const checkAuth = useCallback(async () => {
     try {
@@ -328,10 +344,15 @@ export default function Dashboard() {
     
     let emailSendFailed = false;
     try {
+      const clientEmail = selectedSurvey?.client_email?.trim();
+      if (!selectedSurvey || !clientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail)) {
+        throw new Error("O e-mail do cliente está ausente ou inválido.");
+      }
+
       const { error: emailError } = await supabase.functions.invoke("send-resolution-email", {
         body: {
-          clientEmail: selectedSurvey?.client_email,
-          clientName: selectedSurvey?.client_name,
+          clientEmail,
+          clientName: selectedSurvey.client_name,
           questionText: selectedItem.question_text,
           resolutionNotes,
         },
@@ -355,6 +376,16 @@ export default function Dashboard() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     navigate("/auth");
+  };
+
+  const handleCopySurveyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/survey`);
+      toast.success("Link copiado para a área de transferência!");
+    } catch (error) {
+      console.error("Erro ao copiar link da pesquisa:", error);
+      toast.error("Não foi possível copiar o link da pesquisa.");
+    }
   };
 
   const handlePrintSurvey = async (survey: SurveyResponse, e: React.MouseEvent) => {
@@ -625,17 +656,21 @@ export default function Dashboard() {
 
 
   const getFilteredSurveys = () => {
+    const normalizedSearchTerm = searchTerm.trim().toLowerCase();
     return surveys.filter(survey => {
-      const matchesSearch = searchTerm === "" || 
-        (survey.client_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (survey.company || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (survey.client_email || "").toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesSearch = normalizedSearchTerm === "" ||
+        (survey.client_name || "").toLowerCase().includes(normalizedSearchTerm) ||
+        (survey.company || "").toLowerCase().includes(normalizedSearchTerm) ||
+        (survey.client_email || "").toLowerCase().includes(normalizedSearchTerm);
       
       const surveyItemsList = allSurveyItems.filter(item => item.survey_response_id === survey.id);
       const realStatus = getSurveyResolutionStatus(surveyItemsList);
       const matchesStatus = statusFilter === "all" || statusFilter === realStatus;
+      const ageInDays = (Date.now() - new Date(survey.created_at).getTime()) / (1000 * 60 * 60 * 24);
+      const matchesDateRange = surveyDateRange === "all" ||
+        (Number.isFinite(ageInDays) && ageInDays >= 0 && ageInDays <= Number(surveyDateRange));
       
-      return matchesSearch && matchesStatus;
+      return matchesSearch && matchesStatus && matchesDateRange;
     });
   };
 
@@ -714,6 +749,38 @@ export default function Dashboard() {
         ? parseFloat((monthsData[month].total / monthsData[month].count).toFixed(2))
         : 0,
       pesquisas: monthsData[month].count
+    }));
+  };
+
+  const getSatisfactionTrendByDays = (days: number) => {
+    const dailyData = new Map<string, { total: number; count: number; date: Date }>();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    for (let offset = days - 1; offset >= 0; offset--) {
+      const date = new Date(today);
+      date.setDate(today.getDate() - offset);
+      dailyData.set(date.toISOString().slice(0, 10), { total: 0, count: 0, date });
+    }
+
+    surveys.forEach((survey) => {
+      const surveyDate = new Date(survey.created_at);
+      if (Number.isNaN(surveyDate.getTime())) return;
+      const dateKey = new Date(
+        surveyDate.getFullYear(),
+        surveyDate.getMonth(),
+        surveyDate.getDate()
+      ).toISOString().slice(0, 10);
+      const day = dailyData.get(dateKey);
+      if (!day) return;
+      day.total += survey.overall_score || 0;
+      day.count += 1;
+    });
+
+    return [...dailyData.values()].map(({ total, count, date }) => ({
+      mes: date.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }),
+      nota: count > 0 ? Number((total / count).toFixed(2)) : 0,
+      pesquisas: count,
     }));
   };
 
@@ -822,35 +889,86 @@ export default function Dashboard() {
     return ((resolvedItems / itemsNeedingResolution.length) * 100).toFixed(1);
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     setIsExporting(true);
     try {
-      exportToExcel(surveys, allSurveyItems, exportFilter, startDate, endDate);
+      const exported = await exportToExcel(surveys, allSurveyItems, exportFilter, startDate, endDate);
+      if (!exported) {
+        toast.error("Não foi possível exportar o arquivo Excel.");
+        return;
+      }
       toast.success('Relatório Excel exportado com sucesso!');
     } catch (error) {
       toast.error('Erro ao exportar Excel');
       console.error(error);
+    } finally {
+      setIsExporting(false);
     }
-    setIsExporting(false);
   };
 
   const handleExportPDF = async () => {
     setIsExporting(true);
     try {
-      await exportToPDF(surveys, allSurveyItems, exportFilter, startDate, endDate);
+      const exported = await exportToPDF(surveys, allSurveyItems, exportFilter, startDate, endDate);
+      if (!exported) {
+        toast.error("Não foi possível exportar o arquivo PDF.");
+        return;
+      }
       toast.success('Relatório PDF exportado com sucesso!');
     } catch (error) {
       toast.error('Erro ao exportar PDF');
       console.error(error);
+    } finally {
+      setIsExporting(false);
     }
-    setIsExporting(false);
+  };
+
+  const confirmExport = async () => {
+    if (exportDialogFormat === "excel") {
+      await handleExportExcel();
+    } else if (exportDialogFormat === "pdf") {
+      await handleExportPDF();
+    }
+    setExportDialogFormat(null);
   };
 
   const satisfactionTrend = getSatisfactionTrend();
   const departmentScores = getDepartmentScores();
+  const departmentResponseTotal = departmentScores.reduce((total, department) => total + department.total, 0);
+  const departmentChartData = [...departmentScores]
+    .map((department) => ({
+      ...department,
+      chartValue: departmentMetric === "score"
+        ? department.nota
+        : departmentMetric === "quantity"
+        ? department.total
+        : departmentResponseTotal > 0
+        ? (department.total / departmentResponseTotal) * 100
+        : 0,
+    }))
+    .sort((a, b) => b.chartValue - a.chartValue);
   const statusData = getStatusData();
   const ratingDistribution = getRatingDistribution();
   const filteredSurveys = getFilteredSurveys();
+  const surveysPerPage = 4;
+  const totalSurveyPages = Math.max(1, Math.ceil(filteredSurveys.length / surveysPerPage));
+  const paginatedSurveys = filteredSurveys.slice(
+    (surveyPage - 1) * surveysPerPage,
+    surveyPage * surveysPerPage
+  );
+  const settingsResources = [
+    { name: "Formulário de Pesquisa de Satisfação", type: "PDF", description: "Modelo FRSGQ 026 para coleta de feedback dos clientes.", category: "forms", action: "template" },
+    { name: "Link da Pesquisa", type: "LINK", description: "Endereço público para compartilhar com os clientes.", category: "models", action: "link" },
+    { name: "Relatório de Análises", type: "XLSX", description: "Planilha detalhada das pesquisas e avaliações.", category: "reports", action: "excel" },
+    { name: "Relatório Profissional", type: "PDF", description: "Relatório em PDF com os dados do sistema.", category: "reports", action: "pdf" },
+  ] as const;
+  const filteredSettingsResources = settingsResources.filter((resource) =>
+    (settingsCategory === "all" || settingsCategory === resource.category) &&
+    `${resource.name} ${resource.description} ${resource.type}`.toLowerCase().includes(settingsSearchTerm.toLowerCase())
+  );
+  useEffect(() => {
+    setSurveyPage((page) => Math.min(page, totalSurveyPages));
+  }, [totalSurveyPages]);
   const filteredSurveyItems = getFilteredSurveyItems();
 
   const getDeadlineColor = (deadline: string) => {
@@ -870,7 +988,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 dark:from-slate-950 dark:via-gray-950 dark:to-slate-900 flex">
+    <div className="min-h-screen bg-[#f4f6fa] flex">
       {sidebarOpen && (
         <button
           type="button"
@@ -879,16 +997,17 @@ export default function Dashboard() {
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <aside className={`${sidebarOpen ? 'translate-x-0 w-72' : '-translate-x-full w-72 md:translate-x-0 md:w-20'} fixed inset-y-0 left-0 z-50 bg-gradient-to-b from-slate-100 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 transition-all duration-300 ease-out flex flex-col shadow-2xl overflow-hidden border-r border-slate-200 dark:border-slate-700 md:relative md:inset-auto md:z-auto`}>
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiMwMDAiIGZpbGwtb3BhY2l0eT0iMC4wMiI+PHBhdGggZD0iTTM2IDM0djItSDI0di0yaDEyek0zNiAyNHYySDI0di0yaDEyeiIvPjwvZz48L2c+PC9zdmc+')] opacity-50" />
-        
-        <div className="p-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between relative z-10">
+      <aside className={`${sidebarOpen ? 'translate-x-0 w-[224px]' : '-translate-x-full w-[224px] md:translate-x-0 md:w-20'} fixed inset-y-0 left-0 z-50 bg-[#0d0f1f] transition-all duration-300 ease-out flex flex-col shadow-2xl overflow-hidden md:relative md:inset-auto md:z-auto`}>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <img src="/menu/nmenu.png" alt="" className="h-full w-full object-cover object-right" />
+        </div>
+        <div className="p-5 border-b border-white/5 flex items-center justify-between relative z-10">
           {sidebarOpen && (
             <div className="flex items-center gap-3">
               <img 
                 src={tecnoIsoLogo}
                 alt="Tecnoiso" 
-                className="h-10 object-contain"
+                className="h-10 w-[150px] object-contain"
               />
             </div>
           )}
@@ -896,7 +1015,7 @@ export default function Dashboard() {
             variant="ghost"
             size="icon"
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="ml-auto text-slate-600 dark:text-white/80 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 rounded-xl transition-all duration-300"
+            className="ml-auto text-black/70 hover:text-black hover:bg-black/5 rounded-xl transition-all duration-300"
           >
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
@@ -904,32 +1023,30 @@ export default function Dashboard() {
 
         <nav className="flex-1 p-4 space-y-1.5 relative z-10">
           {[
-            { id: "overview", icon: Home, label: "Visão Geral", color: "from-blue-500 to-blue-600" },
-            { id: "surveys", icon: FileText, label: "Pesquisas", color: "from-emerald-500 to-emerald-600" },
-            { id: "analytics", icon: BarChart3, label: "Análises", color: "from-purple-500 to-purple-600" },
-            { id: "documents", icon: FolderOpen, label: "Documentos", color: "from-teal-500 to-teal-600" },
-            { id: "settings", icon: Settings, label: "Configurações", color: "from-orange-500 to-orange-600" }
+            { id: "overview", icon: Home, label: "Visão Geral" },
+            { id: "surveys", icon: Search, label: "Pesquisas" },
+            { id: "analytics", icon: BarChart3, label: "Análises" },
+            { id: "documents", icon: FolderOpen, label: "Documentos" },
+            { id: "settings", icon: Settings, label: "Configurações" }
           ].map(item => (
             <button
               key={item.id}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-300 ${
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] font-medium transition-all duration-300 ${
                 activeTab === item.id 
-                  ? `bg-gradient-to-r ${item.color} text-white shadow-lg scale-[1.02]` 
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10'
+                  ? 'bg-[#b91c1c] text-white shadow-[0_8px_22px_rgba(185,28,28,.35)]'
+                  : 'text-black hover:text-black hover:bg-black/5'
               }`}
               onClick={() => setActiveTab(item.id)}
             >
-              <div className={`p-2 rounded-lg ${activeTab === item.id ? 'bg-white/20' : 'bg-slate-200 dark:bg-white/5'} transition-colors`}>
-                <item.icon className="h-5 w-5" />
-              </div>
+              <item.icon className="h-5 w-5" />
               {sidebarOpen && <span className="text-sm">{item.label}</span>}
             </button>
           ))}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 dark:border-slate-700 relative z-10">
+        <div className="p-4 relative z-10">
           <button
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all duration-300 font-medium"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-black hover:text-black hover:bg-black/5 transition-all duration-300 font-medium"
             onClick={handleLogout}
           >
             <div className="p-2 rounded-lg bg-red-100 dark:bg-red-500/10">
@@ -941,8 +1058,8 @@ export default function Dashboard() {
       </aside>
 
       <main className="min-w-0 flex-1 overflow-auto">
-        <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-slate-200/50 dark:border-slate-700/50 sticky top-0 z-40 shadow-sm">
-          <div className="px-4 py-4 md:px-8 md:py-5 flex items-center justify-between">
+        <header className="bg-[#f4f6fa]/95 backdrop-blur-xl sticky top-0 z-40">
+          <div className="px-4 py-5 md:px-8 md:py-6 flex items-end justify-between">
             <div className="flex items-center gap-4">
               <Button
                 variant="ghost"
@@ -953,25 +1070,52 @@ export default function Dashboard() {
               >
                 <Menu className="h-5 w-5" />
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => navigate("/")}
-                title="Voltar para home"
-                className="hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
               <div>
-                <h1 className="text-lg font-bold bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent md:text-2xl">
-                  Painel da Qualidade
+                <h1 className="text-3xl font-black text-[#10182b] md:text-[38px]">
+                  {activeTab === "surveys" ? "Pesquisas de Satisfação" : activeTab === "analytics" ? "Análises" : activeTab === "documents" ? "Documentos" : activeTab === "settings" ? "Configurações" : "Olá, seja bem-vindo!"}
                 </h1>
-                <p className="hidden text-sm text-slate-500 dark:text-slate-400 sm:block">Sistema de Gestão de Satisfação</p>
+                <p className="mt-1 text-sm text-[#31517a] md:text-base">
+                  {activeTab === "surveys"
+                    ? "Acompanhe todas as pesquisas e seus resultados em um só lugar."
+                    : activeTab === "analytics"
+                    ? "Explore os dados e descubra insights valiosos sobre a satisfação dos seus clientes."
+                    : activeTab === "documents"
+                    ? "Acesse seus modelos, formulários e documentos do sistema."
+                    : activeTab === "settings"
+                    ? "Acesse e faça download dos arquivos e recursos do sistema."
+                    : "Confira o desempenho da sua gestão de satisfação."}
+                </p>
+                <div className="mt-3 h-1 w-12 rounded-full bg-[#ef4a59]" />
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-xl text-sm text-slate-600 dark:text-slate-300 hidden md:block font-medium">
-                📅 {new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            <div className="hidden items-center gap-3 md:flex">
+              <div className="flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-[#10182b] shadow-sm">
+                <Calendar className="h-5 w-5" />
+                Últimos 3 meses
+              </div>
+              <button
+                className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#10182b] shadow-sm"
+                aria-label="Notificações"
+                onClick={() => toast.info(`${getCriticalSurveys().length} pesquisas críticas e ${getPendingSurveys().length} pendentes.`)}
+              >
+                <Bell className="h-5 w-5" />
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#ef4a59]" />
+              </button>
+              <div className="relative">
+              <button className="flex h-11 items-center gap-2 rounded-xl px-1" aria-label="Menu do perfil" onClick={() => setProfileMenuOpen(!profileMenuOpen)}>
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#8b1d36] text-sm font-bold text-white">MS</span>
+                <ChevronDown className="h-4 w-4 text-[#10182b]" />
+              </button>
+                {profileMenuOpen && (
+                  <div className="absolute right-0 top-14 z-50 w-48 rounded-xl border border-slate-100 bg-white p-2 shadow-xl">
+                    <button className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50" onClick={() => navigate("/")}>
+                      Voltar ao início
+                    </button>
+                    <button className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50" onClick={handleLogout}>
+                      Sair da conta
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -994,9 +1138,9 @@ export default function Dashboard() {
             <>
               {activeTab === "overview" && (
                 <div className="space-y-8">
-                  <div className="grid grid-cols-1 md:grid-cols-5 gap-5">
-                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-red-500/5 hover:shadow-xl hover:shadow-red-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
-                      <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent" />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent" />
                       <div className="relative flex items-center gap-4">
                         <div className="p-3 rounded-xl bg-gradient-to-br from-red-500 to-red-600 shadow-lg shadow-red-500/30 group-hover:scale-110 transition-transform duration-300">
                           <AlertCircle className="w-6 h-6 text-white" />
@@ -1008,8 +1152,8 @@ export default function Dashboard() {
                       </div>
                     </Card>
 
-                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-amber-500/5 hover:shadow-xl hover:shadow-amber-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
-                      <div className="absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent" />
+                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent" />
                       <div className="relative flex items-center gap-4">
                         <div className="p-3 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 shadow-lg shadow-amber-500/30 group-hover:scale-110 transition-transform duration-300">
                           <Clock className="w-6 h-6 text-white" />
@@ -1021,8 +1165,8 @@ export default function Dashboard() {
                       </div>
                     </Card>
 
-                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-emerald-500/5 hover:shadow-xl hover:shadow-emerald-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
-                      <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent" />
+                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent" />
                       <div className="relative flex items-center gap-4">
                         <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-500/30 group-hover:scale-110 transition-transform duration-300">
                           <CheckCircle2 className="w-6 h-6 text-white" />
@@ -1034,8 +1178,8 @@ export default function Dashboard() {
                       </div>
                     </Card>
 
-                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-violet-500/5 hover:shadow-xl hover:shadow-violet-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
-                      <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent" />
+                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent" />
                       <div className="relative flex items-center gap-4">
                         <div className="p-3 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30 group-hover:scale-110 transition-transform duration-300">
                           <Users className="w-6 w-6 text-white" />
@@ -1047,8 +1191,8 @@ export default function Dashboard() {
                       </div>
                     </Card>
 
-                    <Card className="group p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg shadow-blue-500/5 hover:shadow-xl hover:shadow-blue-500/10 transition-all duration-300 rounded-2xl overflow-hidden relative">
-                      <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent" />
+                    <Card className="group relative overflow-hidden rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent" />
                       <div className="relative flex items-center gap-4">
                         <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg shadow-blue-500/30 group-hover:scale-110 transition-transform duration-300">
                           <TrendingUp className="w-6 h-6 text-white" />
@@ -1063,13 +1207,29 @@ export default function Dashboard() {
 
                   {surveys.length > 0 && (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      <Card className="p-6 bg-gradient-to-br from-card to-card/80 shadow-lg hover:shadow-xl transition-shadow">
-                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
-                          <Activity className="h-5 w-5 text-primary" />
+                      <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                        <div className="mb-3 flex items-center justify-between">
+                        <h3 className="flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                          <BarChart3 className="h-5 w-5 text-[#ed1c24]" />
                           Tendência de Satisfação
                         </h3>
+                          <div className="flex rounded-xl bg-[#f4f5f7] p-1">
+                            {(["7", "30", "90"] as const).map((period) => (
+                              <button
+                                key={period}
+                                onClick={() => setTrendPeriod(period)}
+                                className={`rounded-lg px-3 py-2 text-xs font-bold ${trendPeriod === period ? "bg-[#c91f2b] text-white shadow-sm" : "text-[#4b5565]"}`}
+                              >
+                                {period} dias
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                         <ResponsiveContainer width="100%" height={280}>
-                          <AreaChart data={satisfactionTrend} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                          <AreaChart
+                            data={getSatisfactionTrendByDays(Number(trendPeriod))}
+                            margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
+                          >
                             <defs>
                               <linearGradient id="colorNota" x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="0%" stopColor={COLORS.red} stopOpacity={0.6}/>
@@ -1087,6 +1247,7 @@ export default function Dashboard() {
                             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
                             <XAxis 
                               dataKey="mes" 
+                              interval={trendPeriod === "7" ? 0 : trendPeriod === "30" ? 4 : 14}
                               stroke="#888" 
                               tick={{ fill: '#666', fontSize: 12 }}
                               axisLine={{ stroke: '#e5e7eb' }}
@@ -1135,9 +1296,9 @@ export default function Dashboard() {
                         </div>
                       </Card>
 
-                      <Card className="p-6 bg-gradient-to-br from-card to-card/80 shadow-lg hover:shadow-xl transition-shadow">
-                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
-                          <PieChartIcon className="h-5 w-5 text-primary" />
+                      <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                        <h3 className="mb-4 flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                          <PieChartIcon className="h-5 w-5 text-[#ed1c24]" />
                           Distribuição de Status
                         </h3>
                         <ResponsiveContainer width="100%" height={280}>
@@ -1186,145 +1347,162 @@ export default function Dashboard() {
                       </Card>
                     </div>
                   )}
+                  <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                    <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                      <h3 className="mb-4 flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                        <Lightbulb className="h-5 w-5 text-[#ed1c24]" />
+                        Insights Rápidos
+                      </h3>
+                      <div className="flex items-center gap-5">
+                        <TrendingUp className="h-12 w-12 text-[#ef4a59]" />
+                        <div className="flex-1">
+                          <p className="font-black text-[#202a3a]">
+                            {parseFloat(getOverallAverageScore()) >= 7 ? "Sua satisfação está em alta!" : "Sua satisfação precisa de atenção."}
+                          </p>
+                          <p className="text-sm text-[#667085]">
+                            A nota média está em {getOverallAverageScore()} pontos.
+                          </p>
+                        </div>
+                        <button onClick={() => setActiveTab("analytics")} className="rounded-full border-2 border-[#ef4a59] px-4 py-2 text-sm font-bold text-[#ed1c24] hover:bg-[#fff2f3]">
+                          Ver detalhes →
+                        </button>
+                      </div>
+                    </Card>
+
+                    <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                      <div className="mb-3 flex items-center justify-between">
+                        <h3 className="flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                          <Clock className="h-5 w-5 text-[#ed1c24]" />
+                          Atividades Recentes
+                        </h3>
+                        <button onClick={() => setActiveTab("surveys")} className="text-sm font-bold text-[#ed1c24]">Ver todas →</button>
+                      </div>
+                      <div className="space-y-3">
+                        {surveys.slice(0, 3).map((survey) => (
+                          <button key={survey.id} onClick={() => handleViewSurvey(survey)} className="flex w-full items-center gap-3 text-left text-sm text-[#344054]">
+                            <span className="h-2.5 w-2.5 rounded-full bg-[#ed1c24]" />
+                            <span>
+                              Pesquisa recebida de {survey.client_name || "cliente"} em{" "}
+                              {new Date(survey.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                            </span>
+                          </button>
+                        ))}
+                        {surveys.length === 0 && <p className="text-sm text-[#667085]">Nenhuma atividade recente.</p>}
+                      </div>
+                    </Card>
+                  </div>
                 </div>
               )}
 
               {activeTab === "surveys" && (
-                <div className="space-y-6">
-                  <Card className="p-5 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {[
+                      { label: "Total de Pesquisas", value: surveys.length, icon: FileText, color: "bg-[#f0445b]", text: "text-[#101828]" },
+                      { label: "Resolvidas", value: getResolvedSurveys().length, icon: CheckCircle2, color: "bg-[#27bd78]", text: "text-[#067647]" },
+                      { label: "Clientes Avaliados", value: getTotalClients(), icon: Users, color: "bg-[#8350ed]", text: "text-[#101828]" },
+                      { label: "Satisfação Média", value: getOverallAverageScore(), icon: Target, color: "bg-[#2877e8]", text: "text-[#101828]", suffix: "/10" },
+                    ].map((metric) => (
+                      <Card key={metric.label} className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                        <div className="flex items-center gap-4">
+                          <span className={`flex h-14 w-14 items-center justify-center rounded-xl ${metric.color} text-white shadow-lg`}>
+                            <metric.icon className="h-6 w-6" />
+                          </span>
+                          <div>
+                            <p className="text-sm font-semibold text-[#475467]">{metric.label}</p>
+                            <p className={`text-3xl font-black ${metric.text}`}>{metric.value}<span className="text-base font-bold text-slate-500">{metric.suffix}</span></p>
+                          </div>
+                        </div>
+                        <p className="mt-4 text-xs font-semibold text-emerald-700">↑ Dados atualizados</p>
+                      </Card>
+                    ))}
+                  </div>
+
+                  <Card className="rounded-[18px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
                     <div className="flex flex-col md:flex-row gap-4">
                       <div className="flex-1 relative">
-                        <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-slate-400" />
+                        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                         <Input
                           placeholder="Buscar por cliente, empresa ou email..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
-                          className="pl-12 h-12 bg-slate-50 dark:bg-slate-900 border-0 rounded-xl text-base focus:ring-2 focus:ring-blue-500/20"
+                          className="h-12 rounded-xl border-0 bg-[#f7f8fb] pl-12 text-base text-[#202a3a] placeholder:text-[#8992a3] focus-visible:ring-2 focus-visible:ring-red-500/30"
                         />
                       </div>
                       <Select value={statusFilter} onValueChange={setStatusFilter}>
-                        <SelectTrigger className="w-full md:w-52 h-12 bg-slate-50 dark:bg-slate-900 border-0 rounded-xl">
-                          <Filter className="h-4 w-4 mr-2 text-slate-400" />
+                        <SelectTrigger className="h-12 w-full rounded-xl border-0 bg-[#f7f8fb] md:w-52">
+                          <Filter className="mr-2 h-4 w-4 text-slate-500" />
                           <SelectValue placeholder="Filtrar por status" />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl border-0 shadow-xl">
-                          <SelectItem value="all">Todos</SelectItem>
+                          <SelectItem value="all">Todos os status</SelectItem>
                           <SelectItem value="critical">Críticos</SelectItem>
                           <SelectItem value="pending">Pendentes</SelectItem>
                           <SelectItem value="resolved">Resolvidos</SelectItem>
                         </SelectContent>
                       </Select>
+                      <Select value={surveyDateRange} onValueChange={(value) => setSurveyDateRange(value === "30" ? "30" : value === "90" ? "90" : "all")}>
+                        <SelectTrigger className="h-12 w-full rounded-xl border-0 bg-[#f7f8fb] md:w-48" aria-label="Filtrar por período">
+                          <Calendar className="mr-2 h-4 w-4 text-slate-500" />
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-0 shadow-xl">
+                          <SelectItem value="all">Todos os períodos</SelectItem>
+                          <SelectItem value="90">Últimos 3 meses</SelectItem>
+                          <SelectItem value="30">Últimos 30 dias</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </Card>
 
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm text-slate-500 font-medium">
-                      Mostrando <span className="text-slate-900 dark:text-white font-bold">{filteredSurveys.length}</span> de <span className="text-slate-900 dark:text-white font-bold">{surveys.length}</span> pesquisas
+                  <div className="flex items-center justify-between px-1">
+                    <p className="text-sm font-medium text-[#667085]">
+                      Mostrando{" "}
+                      <span className="font-bold text-[#101828]">{filteredSurveys.length ? (surveyPage - 1) * surveysPerPage + 1 : 0} a {Math.min(surveyPage * surveysPerPage, filteredSurveys.length)}</span>
+                      {" "}de <span className="font-bold text-[#101828]">{filteredSurveys.length}</span> pesquisas
                     </p>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     {filteredSurveys.length > 0 ? (
-                      filteredSurveys.map((survey) => {
+                      paginatedSurveys.map((survey) => {
                         const realStatus = getSurveyRealStatus(survey);
                         return (
-                        <Card key={survey.id} className="group p-0 bg-white dark:bg-slate-800/50 border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-2xl overflow-hidden">
-                          <div className="flex">
-                            <div 
-                              className={`w-1.5 ${
-                                realStatus === 'critical'
-                                  ? 'bg-gradient-to-b from-red-500 to-red-600' 
-                                  : realStatus === 'resolved'
-                                  ? 'bg-gradient-to-b from-emerald-500 to-emerald-600'
-                                  : 'bg-gradient-to-b from-amber-500 to-amber-600'
-                              }`}
-                            />
-                            <div className="flex-1 p-6">
-                              <div className="flex justify-between items-start">
-                                <div className="space-y-3 flex-1 cursor-pointer" onClick={() => handleViewSurvey(survey)}>
-                                  <div className="flex items-center gap-3 flex-wrap">
-                                    <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors">{survey.client_name}</h3>
-                                    {realStatus === 'critical' && (
-                                      <span className="px-3 py-1 text-xs font-bold bg-gradient-to-r from-red-500 to-red-600 text-white rounded-full shadow-sm">
-                                        ⚠ Crítico
-                                      </span>
-                                    )}
-                                    <span
-                                      className={`px-3 py-1 text-xs font-semibold rounded-full ${
-                                        realStatus === "resolved"
-                                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-                                          : realStatus === "critical"
-                                          ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                                          : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                                      }`}
-                                    >
-                                      {realStatus === "resolved" ? "✓ Resolvido" : realStatus === "critical" ? "⚠ Pendente (Crítico)" : "⏳ Pendente"}
-                                    </span>
-                                  </div>
-
-                                  <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
-                                    <span className="flex items-center gap-2">
-                                      <span className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-xs">🏢</span>
-                                      {survey.company}
-                                    </span>
-                                    <span className="flex items-center gap-2">
-                                      <span className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-xs">📧</span>
-                                      {survey.client_email}
-                                    </span>
-                                    <span className="flex items-center gap-2">
-                                      <span className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-xs">📅</span>
-                                      {new Date(survey.created_at).toLocaleDateString('pt-BR')}
-                                    </span>
-                                  </div>
-
-                                  <div className="flex items-center gap-4 pt-2">
-                                    <div className="flex items-center gap-3">
-                                      <div className="w-32 h-2.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                                        <div 
-                                          className={`h-full rounded-full transition-all duration-500 ${
-                                            (survey.overall_score || 0) >= 8 
-                                              ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' 
-                                              : (survey.overall_score || 0) >= 6
-                                              ? 'bg-gradient-to-r from-amber-500 to-amber-400'
-                                              : 'bg-gradient-to-r from-red-500 to-red-400'
-                                          }`}
-                                          style={{ width: `${((survey.overall_score || 0) / 10) * 100}%` }}
-                                        />
-                                      </div>
-                                      <span className={`text-sm font-bold ${
-                                        (survey.overall_score || 0) >= 8 
-                                          ? 'text-emerald-600' 
-                                          : (survey.overall_score || 0) >= 6
-                                          ? 'text-amber-600'
-                                          : 'text-red-600'
-                                      }`}>{survey.overall_score?.toFixed(1)}/10</span>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="flex gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-xl opacity-0 group-hover:opacity-100 transition-all"
-                                    onClick={(e) => handlePrintSurvey(survey, e)}
-                                    title="Imprimir pesquisa"
-                                  >
-                                    <Printer className="h-5 w-5" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-xl opacity-0 group-hover:opacity-100 transition-all"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSurveyToDelete(survey);
-                                    }}
-                                    title="Excluir pesquisa"
-                                  >
-                                    <Trash2 className="h-5 w-5" />
-                                  </Button>
-                                </div>
+                        <Card key={survey.id} className="group overflow-hidden rounded-[16px] border-0 bg-white shadow-[0_6px_20px_rgba(36,56,89,.08)] transition-all hover:-translate-y-0.5 hover:shadow-lg">
+                          <div className="flex min-h-[96px]">
+                            <span className={`w-2 shrink-0 ${realStatus === "critical" ? "bg-[#f79009]" : realStatus === "resolved" ? "bg-[#22b573]" : "bg-[#2e7cf6]"}`} />
+                            <div className="grid min-w-0 flex-1 grid-cols-1 items-center gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.35fr)_150px_150px_150px_auto]">
+                              <button type="button" className="min-w-0 text-left" onClick={() => handleViewSurvey(survey)}>
+                                <span className="block truncate text-lg font-black text-[#101828]">{survey.client_name}</span>
+                                <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#475467]">
+                                  <span className="inline-flex items-center gap-1.5"><Building2 className="h-4 w-4 shrink-0 text-[#667085]" />{survey.company}</span>
+                                  <span className="inline-flex min-w-0 items-center gap-1.5"><Mail className="h-4 w-4 shrink-0 text-[#667085]" /><span className="truncate">{survey.client_email}</span></span>
+                                </span>
+                              </button>
+                              <div className="flex items-center gap-2 text-sm font-semibold text-[#475467]">
+                                <Calendar className="h-4 w-4 text-[#667085]" />
+                                {new Date(survey.created_at).toLocaleDateString("pt-BR")}
+                              </div>
+                              <div className={`rounded-xl px-4 py-2 text-center ${survey.overall_score >= 8 ? "bg-[#e7f8ef] text-[#067647]" : survey.overall_score >= 6 ? "bg-[#fff4e5] text-[#b54708]" : "bg-[#fff0f0] text-[#b42318]"}`}>
+                                <span className="block text-xs font-semibold">Nota</span>
+                                <span className="text-xl font-black">{survey.overall_score?.toFixed(1)}<span className="text-xs">/10</span></span>
+                              </div>
+                              <div>
+                                <span className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold ${realStatus === "resolved" ? "bg-[#e7f8ef] text-[#067647]" : realStatus === "critical" ? "bg-[#fff0f0] text-[#b42318]" : "bg-[#fff4e5] text-[#b54708]"}`}>
+                                  {realStatus === "resolved" ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+                                  {realStatus === "resolved" ? "Resolvido" : realStatus === "critical" ? "Crítica" : "Pendente"}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-xl text-[#344054] hover:bg-slate-100" onClick={() => handleViewSurvey(survey)} title="Ver pesquisa" aria-label="Ver pesquisa">
+                                  <Eye className="h-5 w-5" />
+                                </Button>
+                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-xl text-[#344054] hover:bg-slate-100" onClick={(e) => handlePrintSurvey(survey, e)} title="Imprimir pesquisa" aria-label="Imprimir pesquisa">
+                                  <Printer className="h-5 w-5" />
+                                </Button>
+                                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-xl text-[#344054] hover:bg-red-50 hover:text-red-600" onClick={() => setSurveyToDelete(survey)} title="Excluir pesquisa" aria-label="Excluir pesquisa">
+                                  <Trash2 className="h-5 w-5" />
+                                </Button>
                               </div>
                             </div>
                           </div>
@@ -1340,85 +1518,99 @@ export default function Dashboard() {
                       </Card>
                     )}
                   </div>
+                  {totalSurveyPages > 1 && (
+                    <nav className="flex items-center justify-end gap-2" aria-label="Paginação das pesquisas">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-10 w-10 rounded-xl border-0 bg-white shadow-sm"
+                        disabled={surveyPage === 1}
+                        onClick={() => setSurveyPage((page) => Math.max(1, page - 1))}
+                        aria-label="Página anterior"
+                      >
+                        <ArrowLeft className="h-4 w-4" />
+                      </Button>
+                      {Array.from({ length: totalSurveyPages }, (_, index) => index + 1).map((page) => (
+                        <Button
+                          key={page}
+                          type="button"
+                          variant="outline"
+                          className={`h-10 min-w-10 rounded-xl border-0 shadow-sm ${surveyPage === page ? "bg-[#c91f2b] text-white hover:bg-[#b91c1c]" : "bg-white text-[#344054]"}`}
+                          onClick={() => setSurveyPage(page)}
+                          aria-current={surveyPage === page ? "page" : undefined}
+                        >
+                          {page}
+                        </Button>
+                      ))}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-10 w-10 rounded-xl border-0 bg-white shadow-sm"
+                        disabled={surveyPage === totalSurveyPages}
+                        onClick={() => setSurveyPage((page) => Math.min(totalSurveyPages, page + 1))}
+                        aria-label="Próxima página"
+                      >
+                        <ChevronDown className="h-4 w-4 -rotate-90" />
+                      </Button>
+                    </nav>
+                  )}
                 </div>
               )}
 
               {activeTab === "analytics" && (
-                <div className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <Card className="p-5 bg-gradient-to-br from-green-50 to-green-100/50 dark:from-green-950/30 dark:to-green-900/20 border-green-200 dark:border-green-800 shadow-md hover:shadow-lg transition-all">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-green-700 dark:text-green-400 uppercase tracking-wide font-medium">Taxa de Resolução</p>
-                          <p className="text-3xl font-bold text-green-600">{getResolutionRate()}%</p>
-                          <div className="mt-2 h-1.5 bg-green-200 dark:bg-green-900 rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-gradient-to-r from-green-500 to-green-400 rounded-full transition-all duration-1000"
-                              style={{ width: `${Math.min(parseFloat(getResolutionRate()), 100)}%` }}
-                            />
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {[
+                      { label: "Satisfação Média", value: getOverallAverageScore(), suffix: "/10", icon: Target, color: "bg-[#f0445b]", trend: "Média geral" },
+                      { label: "Taxa de Resolução", value: getResolutionRate(), suffix: "%", icon: CheckCircle2, color: "bg-[#22b573]", trend: `${getResolvedSurveys().length} pesquisas resolvidas` },
+                      { label: "Clientes Avaliados", value: getTotalClients(), icon: Users, color: "bg-[#8350ed]", trend: `${surveys.length} pesquisas recebidas` },
+                      { label: "Tempo Médio", value: getAverageResolutionTime(), suffix: " dias", icon: Clock, color: "bg-[#f79009]", trend: "Para tratar itens pendentes" },
+                    ].map((metric) => (
+                      <Card key={metric.label} className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                        <div className="flex items-center gap-4">
+                          <span className={`flex h-12 w-12 items-center justify-center rounded-xl ${metric.color} text-white shadow-lg`}>
+                            <metric.icon className="h-6 w-6" />
+                          </span>
+                          <div>
+                            <p className="text-sm font-semibold text-[#475467]">{metric.label}</p>
+                            <p className="text-3xl font-black text-[#101828]">{metric.value}<span className="text-sm font-bold text-[#667085]">{metric.suffix}</span></p>
                           </div>
                         </div>
-                        <div className="p-3 bg-green-500/20 rounded-xl">
-                          <Target className="h-7 w-7 text-green-600" />
-                        </div>
-                      </div>
-                    </Card>
-
-                    <Card className="p-5 bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-950/30 dark:to-blue-900/20 border-blue-200 dark:border-blue-800 shadow-md hover:shadow-lg transition-all">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-blue-700 dark:text-blue-400 uppercase tracking-wide font-medium">Tempo Médio Resolução</p>
-                          <p className="text-3xl font-bold text-blue-600">{getAverageResolutionTime()}<span className="text-sm font-normal ml-1">dias</span></p>
-                        </div>
-                        <div className="p-3 bg-blue-500/20 rounded-xl">
-                          <Clock className="h-7 w-7 text-blue-600" />
-                        </div>
-                      </div>
-                    </Card>
-
-                    <Card className="p-5 bg-gradient-to-br from-purple-50 to-purple-100/50 dark:from-purple-950/30 dark:to-purple-900/20 border-purple-200 dark:border-purple-800 shadow-md hover:shadow-lg transition-all">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-purple-700 dark:text-purple-400 uppercase tracking-wide font-medium">Total Avaliações</p>
-                          <p className="text-3xl font-bold text-purple-600">{allSurveyItems.length}</p>
-                        </div>
-                        <div className="p-3 bg-purple-500/20 rounded-xl">
-                          <BarChart3 className="h-7 w-7 text-purple-600" />
-                        </div>
-                      </div>
-                    </Card>
-
-                    <Card className="p-5 bg-gradient-to-br from-red-50 to-red-100/50 dark:from-red-950/30 dark:to-red-900/20 border-red-200 dark:border-red-800 shadow-md hover:shadow-lg transition-all">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs text-red-700 dark:text-red-400 uppercase tracking-wide font-medium">Críticos Pendentes</p>
-                          <p className="text-3xl font-bold text-primary">
-                            {allSurveyItems.filter(i => {
-                              return !i.resolved_at &&
-                                !isBinaryQuestion(i.question_text) &&
-                                normalizeRating(i.rating) === 2.5;
-                            }).length}
-                          </p>
-                        </div>
-                        <div className="p-3 bg-red-500/20 rounded-xl">
-                          <AlertCircle className="h-7 w-7 text-primary" />
-                        </div>
-                      </div>
-                    </Card>
+                        <p className="mt-4 text-xs font-semibold text-[#667085]">{metric.trend}</p>
+                      </Card>
+                    ))}
                   </div>
 
                   {departmentScores.length > 0 && (
                     <>
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <Card className="p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg hover:shadow-xl transition-shadow rounded-2xl">
-                          <h3 className="text-xl font-bold mb-6 text-slate-900 dark:text-white flex items-center gap-3">
-                            <div className="p-2 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30">
-                              <BarChart3 className="h-5 w-5 text-white" />
+                        <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                            <h3 className="flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                              <BarChart3 className="h-5 w-5 text-[#ed1c24]" />
+                              Desempenho por Departamento
+                            </h3>
+                            <div className="flex rounded-xl bg-[#f4f5f7] p-1">
+                              {([
+                                ["score", "Por Nota"],
+                                ["quantity", "Por Quantidade"],
+                                ["percentage", "Por Percentual"],
+                              ] as const).map(([metric, label]) => (
+                                <button
+                                  key={metric}
+                                  type="button"
+                                  onClick={() => setDepartmentMetric(metric)}
+                                  className={`rounded-lg px-2.5 py-2 text-[11px] font-bold sm:px-3 ${departmentMetric === metric ? "bg-[#c91f2b] text-white shadow-sm" : "text-[#4b5565]"}`}
+                                >
+                                  {label}
+                                </button>
+                              ))}
                             </div>
-                            Desempenho por Departamento
-                          </h3>
-                          <ResponsiveContainer width="100%" height={350}>
-                            <BarChart data={departmentScores} layout="vertical" margin={{ top: 5, right: 30, left: 10, bottom: 5 }}>
+                          </div>
+                          <ResponsiveContainer width="100%" height={300}>
+                            <BarChart data={departmentChartData} margin={{ top: 12, right: 10, left: -20, bottom: 4 }}>
                               <defs>
                                 <linearGradient id="barGradient0" x1="0" y1="0" x2="1" y2="0">
                                   <stop offset="0%" stopColor="#6366f1" />
@@ -1446,28 +1638,20 @@ export default function Dashboard() {
                                 </linearGradient>
                               </defs>
                               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={true} vertical={false} />
-                              <XAxis 
-                                type="number" 
-                                domain={[0, 10]} 
-                                stroke="#888"
-                                tick={{ fill: '#64748b', fontSize: 12, fontWeight: 500 }}
-                                axisLine={{ stroke: '#e2e8f0' }}
-                              />
                               <YAxis 
-                                dataKey="departamento" 
-                                type="category" 
-                                width={100} 
                                 stroke="#888"
-                                tick={{ fill: '#334155', fontSize: 12, fontWeight: 600 }}
-                                axisLine={{ stroke: '#e2e8f0' }}
+                                domain={departmentMetric === "score" ? [0, 10] : [0, "auto"]}
+                                tick={{ fill: "#64748b", fontSize: 11 }}
+                                axisLine={{ stroke: "#e2e8f0" }}
                               />
+                              <XAxis dataKey="departamento" tick={{ fill: "#344054", fontSize: 11, fontWeight: 600 }} axisLine={{ stroke: "#e2e8f0" }} />
                               <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }} />
                               <Bar 
-                                dataKey="nota" 
-                                radius={[0, 10, 10, 0]}
+                                dataKey="chartValue"
+                                radius={[8, 8, 0, 0]}
                                 animationDuration={1200}
                                 animationEasing="ease-out"
-                                name="Nota"
+                                name={departmentMetric === "score" ? "Nota" : departmentMetric === "quantity" ? "Quantidade" : "Percentual"}
                               >
                                 {departmentScores.map((_, index) => (
                                   <Cell key={`cell-${index}`} fill={`url(#barGradient${index % 6})`} />
@@ -1476,27 +1660,26 @@ export default function Dashboard() {
                             </BarChart>
                           </ResponsiveContainer>
                           <div className="flex flex-wrap justify-center gap-3 mt-4">
-                            {departmentScores.map((dept, index) => {
+                            {departmentChartData.map((dept, index) => {
                               const colors = ['#8b5cf6', '#06b6d4', '#34d399', '#fbbf24', '#f87171', '#f472b6'];
                               return (
-                                <div key={index} className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 dark:bg-slate-700/50 rounded-lg">
+                                <div key={index} className="flex items-center gap-2 rounded-xl border border-[#eaecf0] bg-[#f9fafb] px-3 py-1.5">
                                   <div className="w-3 h-3 rounded-full" style={{ backgroundColor: colors[index % 6] }} />
-                                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{dept.departamento}</span>
-                                  <span className="text-xs font-bold text-slate-900 dark:text-white">{dept.nota.toFixed(1)}</span>
+                                  <span className="text-xs font-medium text-[#475467]">{dept.departamento}</span>
+                                  <span className="text-xs font-bold text-[#101828]">{departmentMetric === "score" ? dept.chartValue.toFixed(1) : departmentMetric === "percentage" ? `${dept.chartValue.toFixed(1)}%` : dept.chartValue}</span>
                                 </div>
                               );
                             })}
                           </div>
                         </Card>
 
-                        <Card className="p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg hover:shadow-xl transition-shadow rounded-2xl">
-                          <h3 className="text-xl font-bold mb-6 text-slate-900 dark:text-white flex items-center gap-3">
-                            <div className="p-2 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 shadow-lg shadow-pink-500/30">
-                              <PieChartIcon className="h-5 w-5 text-white" />
-                            </div>
+                        <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                          <h3 className="mb-4 flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                            <PieChartIcon className="h-5 w-5 text-[#ed1c24]" />
                             Distribuição de Notas
                           </h3>
-                          <ResponsiveContainer width="100%" height={300}>
+                          <div className="relative">
+                          <ResponsiveContainer width="100%" height={280}>
                             <PieChart>
                               <defs>
                                 <filter id="ratingPieShadow" height="130%">
@@ -1530,301 +1713,282 @@ export default function Dashboard() {
                               <Tooltip content={<CustomPieTooltip />} />
                             </PieChart>
                           </ResponsiveContainer>
+                            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                              <span className="text-3xl font-black text-[#101828]">{getOverallAverageScore()}</span>
+                              <span className="text-xs font-medium text-[#667085]">Média</span>
+                            </div>
+                          </div>
                           <div className="flex justify-center gap-3 flex-wrap mt-4">
                             {ratingDistribution.map((entry, index) => (
-                              <div key={index} className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 dark:bg-slate-700/50 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                              <div key={index} className="flex items-center gap-2 rounded-xl border border-[#eaecf0] bg-[#f9fafb] px-3 py-1.5 transition-colors hover:bg-[#f2f4f7]">
                                 <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
-                                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{entry.name.split(' ')[0]}</span>
-                                <span className="text-xs font-bold text-slate-900 dark:text-white">{entry.value}</span>
+                                <span className="text-xs font-medium text-[#475467]">{entry.name.split(' ')[0]}</span>
+                                <span className="text-xs font-bold text-[#101828]">{entry.value}</span>
                               </div>
                             ))}
                           </div>
                         </Card>
                       </div>
 
-                      <Card className="p-6 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
-                        <h3 className="text-xl font-bold mb-6 text-slate-900 dark:text-white flex items-center gap-3">
-                          <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/30">
-                            <Target className="h-5 w-5 text-white" />
-                          </div>
-                          Indicadores de Performance
-                        </h3>
-                        <ResponsiveContainer width="100%" height={280}>
-                          <RadialBarChart 
-                            cx="50%" 
-                            cy="50%" 
-                            innerRadius="30%" 
-                            outerRadius="90%" 
-                            data={[
-                              { name: 'Resolução', value: parseFloat(getResolutionRate()), fill: COLORS.green },
-                              { name: 'Satisfação', value: parseFloat(getOverallAverageScore()) * 10, fill: COLORS.blue },
-                              { name: 'Engajamento', value: Math.min((surveys.length / 10) * 100, 100), fill: COLORS.purple }
-                            ]}
-                            startAngle={180}
-                            endAngle={-180}
-                          >
-                            <RadialBar
-                              background={{ fill: '#f3f4f6' }}
-                              dataKey="value"
-                              cornerRadius={10}
-                              animationDuration={1500}
-                              animationEasing="ease-out"
-                            />
-                            <Tooltip 
-                              content={({ payload }) => {
-                                if (payload && payload.length) {
-                                  const value = payload[0].value;
-                                  const displayValue = typeof value === 'number' ? value.toFixed(1) : value;
-                                  return (
-                                    <div className="bg-white/95 backdrop-blur-sm border border-gray-200 rounded-xl shadow-xl p-3">
-                                      <p className="font-bold" style={{ color: payload[0].payload.fill }}>{payload[0].payload.name}</p>
-                                      <p className="text-2xl font-bold text-gray-900">{displayValue}%</p>
-                                    </div>
-                                  );
-                                }
-                                return null;
-                              }}
-                            />
-                          </RadialBarChart>
-                        </ResponsiveContainer>
-                        <div className="flex justify-center gap-6 flex-wrap">
-                          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 dark:bg-green-950/30">
-                            <div className="w-4 h-4 rounded-full" style={{ backgroundColor: COLORS.green }} />
-                            <span className="text-sm font-medium text-green-700 dark:text-green-400">Taxa de Resolução: {getResolutionRate()}%</span>
-                          </div>
-                          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/30">
-                            <div className="w-4 h-4 rounded-full" style={{ backgroundColor: COLORS.blue }} />
-                            <span className="text-sm font-medium text-blue-700 dark:text-blue-400">Satisfação: {getOverallAverageScore()}/10</span>
-                          </div>
-                          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-50 dark:bg-purple-950/30">
-                            <div className="w-4 h-4 rounded-full" style={{ backgroundColor: COLORS.purple }} />
-                            <span className="text-sm font-medium text-purple-700 dark:text-purple-400">Pesquisas: {surveys.length}</span>
-                          </div>
+                      <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                        <div className="mb-5">
+                          <h3 className="flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                            <Target className="h-5 w-5 text-[#ed1c24]" />
+                            Indicadores de desempenho
+                          </h3>
+                          <p className="mt-1 text-sm text-[#667085]">Acompanhamento dos principais resultados do sistema.</p>
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                          {[
+                            { label: "Taxa de resolução", value: Number(getResolutionRate()), display: `${getResolutionRate()}%`, color: "#22b573" },
+                            { label: "Satisfação", value: Number(getOverallAverageScore()) * 10, display: `${getOverallAverageScore()}/10`, color: "#2877e8" },
+                            { label: "Engajamento", value: Math.min((surveys.length / 10) * 100, 100), display: `${surveys.length} pesquisas`, color: "#8350ed" },
+                          ].map((metric) => (
+                            <div key={metric.label} className="rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4">
+                              <div className="mb-3 flex items-center justify-between gap-3">
+                                <span className="text-sm font-semibold text-[#475467]">{metric.label}</span>
+                                <span className="text-sm font-black text-[#101828]">{metric.display}</span>
+                              </div>
+                              <div className="h-2 overflow-hidden rounded-full bg-[#e4e7ec]">
+                                <div
+                                  className="h-full rounded-full transition-all"
+                                  style={{ width: `${Math.max(0, Math.min(metric.value, 100))}%`, backgroundColor: metric.color }}
+                                />
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </Card>
                     </>
                   )}
 
+                  {surveys.length > 0 && (
+                    <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+                      <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)] xl:col-span-1">
+                        <h3 className="mb-3 flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                          <Activity className="h-5 w-5 text-[#ed1c24]" />
+                          Evolução da Satisfação
+                        </h3>
+                        <ResponsiveContainer width="100%" height={210}>
+                          <AreaChart data={satisfactionTrend.slice(-3)} margin={{ top: 12, right: 8, left: -20, bottom: 0 }}>
+                            <defs>
+                              <linearGradient id="analyticsSatisfaction" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="#ef3d4d" stopOpacity={0.25} />
+                                <stop offset="100%" stopColor="#ef3d4d" stopOpacity={0.02} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e8ebf1" />
+                            <XAxis dataKey="mes" tick={{ fill: "#667085", fontSize: 11 }} />
+                            <YAxis domain={[0, 10]} tick={{ fill: "#667085", fontSize: 11 }} />
+                            <Tooltip content={<CustomTooltip />} />
+                            <Area type="monotone" dataKey="nota" name="Nota Média" stroke="#ef3d4d" strokeWidth={3} fill="url(#analyticsSatisfaction)" dot={{ fill: "#ef3d4d", r: 4, stroke: "#fff", strokeWidth: 2 }} />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </Card>
+
+                      <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                        <h3 className="mb-3 flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                          <Target className="h-5 w-5 text-[#f79009]" />
+                          Principais Indicadores
+                        </h3>
+                        {[
+                          { label: "Satisfação média", value: `${getOverallAverageScore()}/10`, icon: TrendingUp, color: "text-[#22b573]" },
+                          { label: "Pesquisas resolvidas", value: `${getResolvedSurveys().length} de ${surveys.length}`, icon: CheckCircle2, color: "text-[#22b573]" },
+                          { label: "Tempo médio de resolução", value: `${getAverageResolutionTime()} dias`, icon: Clock, color: "text-[#f79009]" },
+                        ].map((item) => (
+                          <div key={item.label} className="flex items-center justify-between border-b border-[#eaecf0] py-3 last:border-0">
+                            <span className="flex items-center gap-2 text-sm font-medium text-[#344054]">
+                              <item.icon className={`h-4 w-4 ${item.color}`} />
+                              {item.label}
+                            </span>
+                            <span className="text-right text-sm font-black text-[#101828]">{item.value}</span>
+                          </div>
+                        ))}
+                      </Card>
+
+                      <Card className="rounded-[14px] border-0 bg-white p-5 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                        <div className="mb-3 flex items-center justify-between">
+                          <h3 className="flex items-center gap-2 text-lg font-black text-[#202a3a]">
+                            <Lightbulb className="h-5 w-5 text-[#f79009]" />
+                            Insights
+                          </h3>
+                          <button type="button" onClick={() => setActiveTab("surveys")} className="text-xs font-bold text-[#ed1c24]">Ver pesquisas →</button>
+                        </div>
+                        <div className="space-y-4 text-sm text-[#344054]">
+                          <p className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#22b573]" />A satisfação média está em {getOverallAverageScore()}/10.</p>
+                          {departmentScores.length > 0 && (
+                            <p className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#f79009]" />Menor nota: {departmentScores[departmentScores.length - 1].departamento} ({departmentScores[departmentScores.length - 1].nota.toFixed(1)}).</p>
+                          )}
+                          <p className="flex items-start gap-2"><Activity className="mt-0.5 h-4 w-4 shrink-0 text-[#8350ed]" />{getResolvedSurveys().length} de {surveys.length} pesquisas estão resolvidas.</p>
+                        </div>
+                      </Card>
+                    </div>
+                  )}
+
                   {departmentScores.length === 0 && (
-                    <Card className="p-12 text-center bg-gradient-to-br from-muted/30 to-muted/10">
-                      <div className="p-4 bg-muted rounded-full w-fit mx-auto mb-4">
-                        <BarChart3 className="w-12 h-12 text-muted-foreground" />
+                    <Card className="rounded-[14px] border border-[#e4e7ec] bg-white p-10 text-center shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#fff1f2]">
+                        <BarChart3 className="h-7 w-7 text-[#c91f2b]" />
                       </div>
-                      <h3 className="text-xl font-semibold text-muted-foreground mb-2">Aguardando Dados</h3>
-                      <p className="text-muted-foreground">As análises aparecerão assim que houver pesquisas respondidas</p>
+                      <h3 className="mb-2 text-lg font-black text-[#202a3a]">Aguardando dados</h3>
+                      <p className="text-sm text-[#667085]">As análises por departamento aparecerão assim que houver pesquisas respondidas com esses dados.</p>
                     </Card>
                   )}
                 </div>
               )}
 
               {activeTab === "settings" && (
-                <div className="space-y-8">
-                  <Card className="p-8 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl overflow-hidden">
-                    <div className="flex items-center gap-4 mb-8">
-                      <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg shadow-blue-500/30">
-                        <Download className="h-6 w-6 text-white" />
-                      </div>
+                <div className="space-y-5">
+                  <Card className="relative overflow-hidden rounded-[18px] border border-[#f5bfc7] bg-gradient-to-r from-[#ffe5e9] via-[#f7f5fa] to-[#e9edf7] p-6 shadow-[0_8px_24px_rgba(36,56,89,.08)] md:p-8">
+                    <div className="flex items-center gap-5">
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#ed1c24] text-white shadow-lg shadow-red-500/25">
+                        <Download className="h-8 w-8" />
+                      </span>
                       <div>
-                        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Exportar Relatórios</h3>
-                        <p className="text-sm text-slate-500">Exporte dados em diferentes formatos</p>
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                          <Label htmlFor="startDate" className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
-                            <Calendar className="h-4 w-4 text-blue-500" />
-                            Data Inicial
-                          </Label>
-                          <Input
-                            id="startDate"
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                            className="h-12 bg-slate-50 dark:bg-slate-900 border-0 rounded-xl"
-                          />
-                        </div>
-                        
-                        <div className="space-y-2">
-                          <Label htmlFor="endDate" className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
-                            <Calendar className="h-4 w-4 text-blue-500" />
-                            Data Final
-                          </Label>
-                          <Input
-                            id="endDate"
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => setEndDate(e.target.value)}
-                            className="h-12 bg-slate-50 dark:bg-slate-900 border-0 rounded-xl"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-3">
-                        <Label className="text-slate-600 dark:text-slate-300 font-medium">Filtrar por tipo</Label>
-                        <div className="flex gap-3 flex-wrap">
-                          <button
-                            onClick={() => setExportFilter('all')}
-                            className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 ${
-                              exportFilter === 'all' 
-                                ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/30' 
-                                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
-                            }`}
-                          >
-                            Todos
-                          </button>
-                          <button
-                            onClick={() => setExportFilter('critical')}
-                            className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 ${
-                              exportFilter === 'critical' 
-                                ? 'bg-gradient-to-r from-red-500 to-red-600 text-white shadow-lg shadow-red-500/30' 
-                                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
-                            }`}
-                          >
-                            Apenas Críticos
-                          </button>
-                          <button
-                            onClick={() => setExportFilter('non-critical')}
-                            className={`px-5 py-2.5 rounded-xl font-medium text-sm transition-all duration-300 ${
-                              exportFilter === 'non-critical' 
-                                ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/30' 
-                                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
-                            }`}
-                          >
-                            Apenas Não Críticos
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-xl">
-                        <p className="text-sm text-slate-600 dark:text-slate-400">
-                          📋 {startDate && endDate 
-                            ? `Período: ${formatDateInput(startDate)} até ${formatDateInput(endDate)}`
-                            : startDate
-                            ? `A partir de ${formatDateInput(startDate)}`
-                            : endDate
-                            ? `Até ${formatDateInput(endDate)}`
-                            : 'Todos os registros'}
-                          <span className="mx-2">•</span>
-                          <span className="font-medium">Filtro: {exportFilter === 'all' ? 'Todos' : exportFilter === 'critical' ? 'Críticos' : 'Não Críticos'}</span>
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <div className="group p-6 bg-gradient-to-br from-emerald-50 to-emerald-100/50 dark:from-emerald-950/30 dark:to-emerald-900/20 rounded-2xl border border-emerald-200 dark:border-emerald-800 hover:shadow-lg hover:shadow-emerald-500/10 transition-all">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                              <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-500/30 group-hover:scale-110 transition-transform">
-                                <FileSpreadsheet className="h-6 w-6 text-white" />
-                              </div>
-                              <div>
-                                <p className="font-bold text-emerald-900 dark:text-emerald-200">Excel</p>
-                                <p className="text-sm text-emerald-600 dark:text-emerald-400">Planilha detalhada</p>
-                              </div>
-                            </div>
-                            <Button 
-                              onClick={handleExportExcel}
-                              disabled={isExporting}
-                              className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg shadow-emerald-500/30 rounded-xl px-6"
-                            >
-                              <Download className="h-4 w-4 mr-2" />
-                              Exportar
-                            </Button>
-                          </div>
-                        </div>
-
-                        <div className="group p-6 bg-gradient-to-br from-red-50 to-red-100/50 dark:from-red-950/30 dark:to-red-900/20 rounded-2xl border border-red-200 dark:border-red-800 hover:shadow-lg hover:shadow-red-500/10 transition-all">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                              <div className="p-3 rounded-xl bg-gradient-to-br from-red-500 to-red-600 shadow-lg shadow-red-500/30 group-hover:scale-110 transition-transform">
-                                <FileDown className="h-6 w-6 text-white" />
-                              </div>
-                              <div>
-                                <p className="font-bold text-red-900 dark:text-red-200">PDF</p>
-                                <p className="text-sm text-red-600 dark:text-red-400">Relatório profissional</p>
-                              </div>
-                            </div>
-                            <Button 
-                              onClick={handleExportPDF}
-                              disabled={isExporting}
-                              className="bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white shadow-lg shadow-red-500/30 rounded-xl px-6"
-                            >
-                              <Download className="h-4 w-4 mr-2" />
-                              Exportar
-                            </Button>
-                          </div>
-                        </div>
+                        <h2 className="text-xl font-black text-[#101828] md:text-2xl">Arquivos sempre à mão</h2>
+                        <p className="mt-1 max-w-2xl text-sm text-[#344054] md:text-base">Baixe formulários, modelos e relatórios do sistema de forma rápida e segura.</p>
                       </div>
                     </div>
                   </Card>
 
-                  <Card className="p-8 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
-                    <div className="flex items-center gap-4 mb-8">
-                      <div className="p-3 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/30">
-                        <BarChart3 className="h-6 w-6 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Estatísticas do Sistema</h3>
-                        <p className="text-sm text-slate-500">Visão geral dos dados</p>
-                      </div>
+                  <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                    <div className="flex flex-wrap gap-2">
+                      {([
+                        ["all", "Todos"],
+                        ["forms", "Formulários"],
+                        ["models", "Modelos"],
+                        ["reports", "Relatórios"],
+                        ["manuals", "Manuais"],
+                      ] as const).map(([category, label]) => (
+                        <button
+                          key={category}
+                          type="button"
+                          onClick={() => setSettingsCategory(category)}
+                          className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-all ${settingsCategory === category ? "bg-[#c91f2b] text-white shadow-md shadow-red-500/20" : "bg-white text-[#344054] shadow-sm hover:bg-[#fff1f2]"}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-                      <div className="text-center p-6 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 rounded-2xl">
-                        <p className="text-4xl font-bold bg-gradient-to-br from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">{surveys.length}</p>
-                        <p className="text-sm text-slate-500 font-medium mt-1">Total Pesquisas</p>
+                    <div className="relative w-full xl:max-w-md">
+                      <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#667085]" />
+                      <Input
+                        value={settingsSearchTerm}
+                        onChange={(event) => setSettingsSearchTerm(event.target.value)}
+                        placeholder="Buscar por nome do arquivo..."
+                        className="h-12 rounded-xl border border-[#e4e7ec] bg-white pl-12 text-[#202a3a]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_250px]">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                      {filteredSettingsResources.map((resource) => (
+                          <Card key={resource.name} className="flex min-h-[190px] flex-col justify-between rounded-[16px] border-0 bg-white p-5 shadow-[0_6px_20px_rgba(36,56,89,.08)] transition-all hover:-translate-y-0.5 hover:shadow-lg">
+                            <div className="flex items-start gap-4">
+                              <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-sm font-black text-white shadow-md ${resource.type === "PDF" ? "bg-[#f0445b]" : resource.type === "XLSX" ? "bg-[#12a76a]" : "bg-[#2877e8]"}`}>
+                                {resource.type}
+                              </span>
+                              <div>
+                                <h3 className="font-black text-[#101828]">{resource.name}</h3>
+                                <p className="mt-1 text-sm leading-5 text-[#475467]">{resource.description}</p>
+                              </div>
+                            </div>
+                            <div className="mt-5 flex items-center justify-between border-t border-[#eaecf0] pt-3">
+                              <span className="text-xs font-medium text-[#667085]">Disponível agora</span>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={isExporting && (resource.action === "excel" || resource.action === "pdf")}
+                                onClick={() => {
+                                  if (resource.action === "template") {
+                                    setActiveTab("documents");
+                                    setDocumentsTab("models");
+                                  } else if (resource.action === "link") {
+                                    void handleCopySurveyLink();
+                                  } else if (resource.action === "excel") {
+                                    setExportDialogFormat("excel");
+                                  } else {
+                                    setExportDialogFormat("pdf");
+                                  }
+                                }}
+                                className="rounded-xl border-[#d0d5dd] font-bold text-[#344054] hover:border-[#ed1c24] hover:text-[#c91f2b]"
+                              >
+                                {resource.action === "template" ? "Ver modelo" : resource.action === "link" ? "Copiar link" : "Baixar"}
+                                {resource.action === "link" ? <FileText className="ml-2 h-4 w-4" /> : <Download className="ml-2 h-4 w-4" />}
+                              </Button>
+                            </div>
+                          </Card>
+                        ))}
+                      {filteredSettingsResources.length === 0 && (
+                        <Card className="col-span-full p-10 text-center text-sm text-[#667085]">
+                          {settingsCategory === "manuals" ? "Não há manuais cadastrados para download no momento." : "Nenhum arquivo corresponde à busca."}
+                        </Card>
+                      )}
+                    </div>
+                    <Card className="rounded-[16px] border border-[#e4e7ec] bg-white p-5 shadow-sm">
+                      <div className="flex items-center gap-2 text-lg font-black text-[#101828]">
+                        <Eye className="h-5 w-5" />
+                        Informações
                       </div>
-                      <div className="text-center p-6 bg-gradient-to-br from-violet-50 to-violet-100 dark:from-violet-950/50 dark:to-violet-900/30 rounded-2xl">
-                        <p className="text-4xl font-bold text-violet-600 dark:text-violet-400">{getTotalClients()}</p>
-                        <p className="text-sm text-violet-600/70 dark:text-violet-400/70 font-medium mt-1">Clientes Únicos</p>
+                      <p className="mt-3 text-sm leading-6 text-[#475467]">Os arquivos disponíveis são gerados pelo sistema ou direcionam para recursos ativos.</p>
+                      <div className="my-5 border-t border-[#eaecf0]" />
+                      <div className="flex items-center gap-2 font-bold text-[#101828]">
+                        <AlertCircle className="h-5 w-5 text-[#ed1c24]" />
+                        Suporte
                       </div>
-                      <div className="text-center p-6 bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/30 rounded-2xl">
-                        <p className="text-4xl font-bold text-emerald-600 dark:text-emerald-400">{allSurveyItems.filter(i => i.resolved_at).length}</p>
-                        <p className="text-sm text-emerald-600/70 dark:text-emerald-400/70 font-medium mt-1">Itens Resolvidos</p>
-                      </div>
-                      <div className="text-center p-6 bg-gradient-to-br from-red-50 to-red-100 dark:from-red-950/50 dark:to-red-900/30 rounded-2xl">
-                        <p className="text-4xl font-bold text-red-600 dark:text-red-400">
-                          {allSurveyItems.filter(i => {
-                            return !i.resolved_at &&
-                              !isBinaryQuestion(i.question_text) &&
-                              normalizeRating(i.rating) === 2.5;
-                          }).length}
-                        </p>
-                        <p className="text-sm text-red-600/70 dark:text-red-400/70 font-medium mt-1">Críticos Pendentes</p>
-                      </div>
+                      <p className="mt-2 text-sm text-[#475467]">Em caso de dúvidas, entre em contato com o administrador do sistema.</p>
+                      <Button type="button" variant="outline" className="mt-4 rounded-full border-[#ed1c24] text-[#c91f2b] hover:bg-[#fff1f2]" onClick={() => toast.info("Entre em contato com o administrador do sistema.")}>
+                        Falar com suporte →
+                      </Button>
+                    </Card>
+                  </div>
+
+                  <Card className="p-8 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
+                    <h3 className="mb-4 text-lg font-black text-[#101828]">Visão do sistema</h3>
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                      {[
+                        { label: "Total de pesquisas", value: surveys.length },
+                        { label: "Clientes únicos", value: getTotalClients() },
+                        { label: "Itens resolvidos", value: allSurveyItems.filter((item) => item.resolved_at).length },
+                        {
+                          label: "Críticos pendentes",
+                          value: allSurveyItems.filter((item) =>
+                            !item.resolved_at &&
+                            !isBinaryQuestion(item.question_text) &&
+                            normalizeRating(item.rating) === 2.5
+                          ).length,
+                        },
+                      ].map((stat) => (
+                        <div key={stat.label} className="rounded-xl border border-[#eaecf0] bg-[#f9fafb] p-4">
+                          <p className="text-2xl font-black text-[#101828]">{stat.value}</p>
+                          <p className="mt-1 text-sm font-medium text-[#667085]">{stat.label}</p>
+                        </div>
+                      ))}
                     </div>
                   </Card>
                 </div>
               )}
 
               {activeTab === "documents" && (
-                <div className="space-y-6">
-                  <Card className="p-8 bg-white dark:bg-slate-800/50 border-0 shadow-lg rounded-2xl">
-                    <div className="flex items-center gap-4 mb-8">
-                      <div className="p-3 rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 shadow-lg shadow-teal-500/30">
-                        <FolderOpen className="h-6 w-6 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Documentos e Modelos</h3>
-                        <p className="text-sm text-slate-500">Baixe modelos e formulários do sistema</p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="group p-6 bg-gradient-to-br from-teal-50 to-cyan-100/50 dark:from-teal-950/30 dark:to-cyan-900/20 rounded-2xl border border-teal-200 dark:border-teal-800 hover:shadow-lg hover:shadow-teal-500/10 transition-all">
+                <div className="space-y-5">
+                    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                      <div className="group relative overflow-hidden rounded-[18px] border border-[#f7c8ce] bg-gradient-to-br from-[#fff4f5] to-[#ffe5e8] p-6 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
                         <div className="flex items-start gap-4 mb-4">
-                          <div className="p-3 rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 shadow-lg shadow-teal-500/30 group-hover:scale-110 transition-transform">
+                          <div className="p-3 rounded-xl bg-[#ed1c24] shadow-lg shadow-red-500/30 group-hover:scale-110 transition-transform">
                             <FileText className="h-6 w-6 text-white" />
                           </div>
                           <div className="flex-1">
-                            <p className="font-bold text-teal-900 dark:text-teal-200">FRSGQ 026</p>
-                            <p className="text-sm text-teal-600 dark:text-teal-400 mb-2">Questionário Pesquisa de Satisfação</p>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                            <p className="font-bold text-[#202a3a]">Documentos e Modelos</p>
+                            <p className="text-sm text-[#475467] mb-2">Baixe modelos de formulários e documentos do sistema.</p>
+                            <p className="text-xs text-[#667085]">
                               Modelo do formulário de pesquisa de satisfação utilizado para coletar feedback dos clientes.
                             </p>
                           </div>
                         </div>
                         <Button 
+                          ref={surveyTemplateButtonRef}
                           onClick={async () => {
                             const doc = new jsPDF();
                             const pageWidth = doc.internal.pageSize.getWidth();
@@ -1956,47 +2120,228 @@ export default function Dashboard() {
                             doc.save('FRSGQ-026_Questionário_Pesquisa_Satisfação.pdf');
                             toast.success('Documento baixado com sucesso!');
                           }}
-                          className="w-full bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white shadow-lg shadow-teal-500/30 rounded-xl px-6"
+                          className="bg-[#c91f2b] hover:bg-[#b91c1c] text-white shadow-lg shadow-red-500/30 rounded-xl px-6"
                         >
                           <Download className="h-4 w-4 mr-2" />
-                          Baixar Modelo PDF
+                          Baixar Modelos
                         </Button>
                       </div>
 
-                      <div className="group p-6 bg-gradient-to-br from-indigo-50 to-violet-100/50 dark:from-indigo-950/30 dark:to-violet-900/20 rounded-2xl border border-indigo-200 dark:border-indigo-800 hover:shadow-lg hover:shadow-indigo-500/10 transition-all">
+                      <div className="group relative overflow-hidden rounded-[18px] border border-[#d9d4ff] bg-gradient-to-br from-[#f7f6ff] to-[#ebe9ff] p-6 shadow-[0_8px_24px_rgba(36,56,89,.08)]">
                         <div className="flex items-start gap-4 mb-4">
-                          <div className="p-3 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 shadow-lg shadow-indigo-500/30 group-hover:scale-110 transition-transform">
-                            <Target className="h-6 w-6 text-white" />
+                          <div className="p-3 rounded-xl bg-[#6741e8] shadow-lg shadow-indigo-500/30 group-hover:scale-110 transition-transform">
+                            <Activity className="h-6 w-6 text-white" />
                           </div>
                           <div className="flex-1">
-                            <p className="font-bold text-indigo-900 dark:text-indigo-200">Link da Pesquisa</p>
-                            <p className="text-sm text-indigo-600 dark:text-indigo-400 mb-2">Pesquisa Online para Clientes</p>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                            <p className="font-bold text-[#202a3a]">Links de Pesquisa</p>
+                            <p className="text-sm text-[#475467] mb-2">Compartilhe o link para realizar pesquisas online.</p>
+                            <p className="text-xs text-[#667085]">
                               Link para enviar aos clientes preencherem a pesquisa de satisfação online.
                             </p>
                           </div>
                         </div>
                         <Button 
-                          onClick={() => {
-                            const surveyUrl = `${window.location.origin}/survey`;
-                            navigator.clipboard.writeText(surveyUrl);
-                            toast.success('Link copiado para a área de transferência!');
-                          }}
+                          onClick={handleCopySurveyLink}
                           variant="outline"
-                          className="w-full border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-xl px-6"
+                          className="w-full border-[#b8adff] bg-white/70 text-[#4935b5] hover:bg-white rounded-xl px-6"
                         >
                           <Eye className="h-4 w-4 mr-2" />
                           Copiar Link da Pesquisa
                         </Button>
                       </div>
                     </div>
-                  </Card>
+                    <Card className="overflow-hidden rounded-[18px] border-0 bg-white shadow-[0_8px_24px_rgba(36,56,89,.08)]">
+                      <div className="flex flex-col gap-3 border-b border-[#eaecf0] p-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {([
+                            ["mine", "Meus Documentos"],
+                            ["models", "Modelos"],
+                            ["history", "Histórico"],
+                          ] as const).map(([tab, label]) => (
+                            <button
+                              key={tab}
+                              type="button"
+                              onClick={() => setDocumentsTab(tab)}
+                              className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${documentsTab === tab ? "bg-[#fff0f1] text-[#c91f2b]" : "text-[#475467] hover:bg-slate-50"}`}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        {documentsTab !== "history" && (
+                          <div className="relative w-full lg:max-w-sm">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                            <Input
+                              value={documentSearchTerm}
+                              onChange={(event) => setDocumentSearchTerm(event.target.value)}
+                              placeholder="Buscar por nome do arquivo..."
+                              className="h-10 rounded-xl border-[#eaecf0] pl-9"
+                            />
+                          </div>
+                        )}
+                      </div>
+                      {documentsTab === "history" ? (
+                        <div className="p-12 text-center">
+                          <Clock className="mx-auto mb-3 h-9 w-9 text-[#98a2b3]" />
+                          <p className="font-bold text-[#344054]">Histórico indisponível</p>
+                          <p className="mt-1 text-sm text-[#667085]">O sistema ainda não registra downloads anteriores.</p>
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[720px] text-left">
+                            <thead className="bg-[#f8f9fc] text-xs font-bold uppercase text-[#667085]">
+                              <tr>
+                                <th className="px-5 py-3">Nome</th>
+                                <th className="px-5 py-3">Tipo</th>
+                                <th className="px-5 py-3">Descrição</th>
+                                <th className="px-5 py-3">Disponibilidade</th>
+                                <th className="px-5 py-3 text-right">Ações</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#eaecf0] text-sm">
+                              {([
+                                { name: "FRSGQ_026_Pesquisa_Satisfacao.pdf", type: "PDF", description: "Modelo do formulário de pesquisa de satisfação", action: "download" },
+                                ...(documentsTab === "mine" ? [{ name: "Link da Pesquisa", type: "LINK", description: "Endereço público para responder à pesquisa", action: "link" }] : []),
+                              ] as const)
+                                .filter((document) => `${document.name} ${document.description}`.toLowerCase().includes(documentSearchTerm.toLowerCase()))
+                                .map((document) => (
+                                  <tr key={document.name} className="hover:bg-[#fcfcfd]">
+                                    <td className="px-5 py-4 font-bold text-[#101828]">{document.name}</td>
+                                    <td className="px-5 py-4">
+                                      <span className={`rounded-full px-3 py-1 text-xs font-bold ${document.type === "PDF" ? "bg-[#fee4e2] text-[#b42318]" : "bg-[#eef4ff] text-[#3538cd]"}`}>{document.type}</span>
+                                    </td>
+                                    <td className="px-5 py-4 text-[#475467]">{document.description}</td>
+                                    <td className="px-5 py-4 text-[#475467]">Disponível</td>
+                                    <td className="px-5 py-4">
+                                      <div className="flex justify-end gap-1">
+                                        <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-lg text-[#344054] hover:bg-slate-100" title={document.action === "download" ? "Baixar modelo" : "Abrir pesquisa"} aria-label={document.action === "download" ? "Baixar modelo" : "Abrir pesquisa"} onClick={() => document.action === "download" ? surveyTemplateButtonRef.current?.click() : navigate("/survey")}>
+                                          {document.action === "download" ? <Download className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                        </Button>
+                                        {document.action === "link" && (
+                                          <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-lg text-[#344054] hover:bg-slate-100" title="Copiar link da pesquisa" aria-label="Copiar link da pesquisa" onClick={handleCopySurveyLink}>
+                                            <FileDown className="h-4 w-4" />
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                ))}
+                            </tbody>
+                          </table>
+                          {documentsTab === "mine" && documentSearchTerm === "" && (
+                            <div className="flex justify-end border-t border-[#eaecf0] px-5 py-3 text-xs text-[#667085]">2 recursos disponíveis</div>
+                          )}
+                        </div>
+                      )}
+                    </Card>
                 </div>
               )}
             </>
           )}
         </div>
       </main>
+
+      <Dialog
+        open={exportDialogFormat !== null}
+        onOpenChange={(open) => {
+          if (!open && !isExporting) setExportDialogFormat(null);
+        }}
+      >
+        <DialogContent className="max-w-xl rounded-2xl border-0 bg-white shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-black text-[#101828]">
+              Preparar relatório {exportDialogFormat === "excel" ? "Excel" : "PDF"}
+            </DialogTitle>
+            <DialogDescription className="text-[#667085]">
+              Escolha o período e a prioridade que deseja incluir no documento.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5 py-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="exportStartDate" className="flex items-center gap-2 text-sm font-medium text-[#344054]">
+                  <Calendar className="h-4 w-4 text-[#c91f2b]" />
+                  Data inicial
+                </Label>
+                <Input
+                  id="exportStartDate"
+                  type="date"
+                  value={startDate}
+                  onChange={(event) => setStartDate(event.target.value)}
+                  className="h-11 rounded-xl border-[#e4e7ec]"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="exportEndDate" className="flex items-center gap-2 text-sm font-medium text-[#344054]">
+                  <Calendar className="h-4 w-4 text-[#c91f2b]" />
+                  Data final
+                </Label>
+                <Input
+                  id="exportEndDate"
+                  type="date"
+                  value={endDate}
+                  onChange={(event) => setEndDate(event.target.value)}
+                  className="h-11 rounded-xl border-[#e4e7ec]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 text-sm font-medium text-[#344054]">Prioridade</p>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  ["all", "Todas"],
+                  ["critical", "Apenas Críticas"],
+                  ["non-critical", "Apenas Não Críticas"],
+                ] as const).map(([filter, label]) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    onClick={() => setExportFilter(filter)}
+                    className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-all ${exportFilter === filter ? "bg-[#c91f2b] text-white shadow-md shadow-red-500/20" : "bg-[#f2f4f7] text-[#344054] hover:bg-[#fff1f2]"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <p className="rounded-xl bg-[#f9fafb] px-4 py-3 text-sm text-[#475467]">
+              {startDate && endDate
+                ? `Período: ${formatDateInput(startDate)} até ${formatDateInput(endDate)}`
+                : startDate
+                ? `A partir de ${formatDateInput(startDate)}`
+                : endDate
+                ? `Até ${formatDateInput(endDate)}`
+                : "Todos os registros"}
+              <span className="mx-2">·</span>
+              <span className="font-medium">Prioridade: {exportFilter === "all" ? "Todas" : exportFilter === "critical" ? "Críticas" : "Não Críticas"}</span>
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isExporting}
+              onClick={() => setExportDialogFormat(null)}
+              className="rounded-xl"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={isExporting}
+              onClick={() => void confirmExport()}
+              className="rounded-xl bg-[#c91f2b] text-white hover:bg-[#a91722]"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              {isExporting ? "Gerando..." : "Baixar relatório"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!selectedSurvey} onOpenChange={() => setSelectedSurvey(null)}>
         <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-2xl">
