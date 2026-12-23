@@ -1057,8 +1057,11 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 overflow-auto">
-        <header className="bg-[#f4f6fa]/95 backdrop-blur-xl sticky top-0 z-40">
+      <main
+        className="min-w-0 flex-1 overflow-auto bg-cover bg-center bg-fixed"
+        style={{ backgroundImage: "url('/menu/fundo.png')" }}
+      >
+        <header className="sticky top-0 z-40 bg-[#f4f6fa]/80 backdrop-blur-xl">
           <div className="px-4 py-5 md:px-8 md:py-6 flex items-end justify-between">
             <div className="flex items-center gap-4">
               <Button
